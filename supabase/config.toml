@@ -1,0 +1,11 @@
+project_id = "supplier-ledger"
+
+[api]
+# Keep the internal revision/sequence helper schema out of the Data API.
+schemas = ["public", "storage", "graphql_public"]
+
+[auth]
+# This project is single-owner. Provision the owner account manually in Supabase Auth.
+# Existing provisioned users may sign in; new public sign-ups are disabled.
+enable_signup = false
+enable_anonymous_sign_ins = false

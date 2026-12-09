@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg-canvas: #f6f3ec;
+  --bg-surface: #ffffff;
+  --bg-surface-muted: #e9eff8;
+  --bg-surface-subtle: #f4f7fc;
+  --bg-navy: #101d38;
+  --bg-navy-elevated: #17294d;
+
+  --text-ink: #101d38;
+  --text-ink-muted: #42526e;
+  --text-ink-subtle: #64748b;
+
+  --border-token: #d5dfee;
+  --border-token-subtle: #e5ebf5;
+
+  --accent-emerald: #087f68;
+  --accent-sapphire: #3157b7;
+  --accent-teal: #0d9488;
+  --accent-gold: #d5a343;
+
+  --kpi-sapphire-bg: #f1f5fc;
+  --kpi-sapphire-border: #ccd8f0;
+  --kpi-emerald-bg: #eef8f5;
+  --kpi-emerald-border: #bfe3d9;
+  --kpi-teal-bg: #eef7f7;
+  --kpi-teal-border: #bfe3e0;
+}
+
+html.dark {
+  --bg-canvas: #0a1222;
+  --bg-surface: #101d38;
+  --bg-surface-muted: #17284a;
+  --bg-surface-subtle: #132240;
+  --bg-navy: #142446;
+  --bg-navy-elevated: #1b2f59;
+
+  --text-ink: #f6f3ec;
+  --text-ink-muted: #c7d3e6;
+  --text-ink-subtle: #8fa1bf;
+
+  --border-token: #243861;
+  --border-token-subtle: #1c2d50;
+
+  --accent-emerald: #2cb598;
+  --accent-sapphire: #6b8ee6;
+  --accent-teal: #2dd4bf;
+  --accent-gold: #e4b65d;
+
+  --kpi-sapphire-bg: #132242;
+  --kpi-sapphire-border: #28427a;
+  --kpi-emerald-bg: #0e2625;
+  --kpi-emerald-border: #175249;
+  --kpi-teal-bg: #0f262c;
+  --kpi-teal-border: #195159;
+}
+
+@theme inline {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-surface-muted: var(--bg-surface-muted);
+  --color-surface-subtle: var(--bg-surface-subtle);
+  --color-navy: var(--bg-navy);
+  --color-navy-elevated: var(--bg-navy-elevated);
+
+  --color-ink: var(--text-ink);
+  --color-ink-muted: var(--text-ink-muted);
+  --color-ink-subtle: var(--text-ink-subtle);
+
+  --color-token: var(--border-token);
+  --color-token-subtle: var(--border-token-subtle);
+
+  --color-emerald-brand: var(--accent-emerald);
+  --color-sapphire: var(--accent-sapphire);
+  --color-teal-brand: var(--accent-teal);
+  --color-gold: var(--accent-gold);
+
+  --color-kpi-sapphire: var(--kpi-sapphire-bg);
+  --color-kpi-sapphire-border: var(--kpi-sapphire-border);
+  --color-kpi-emerald: var(--kpi-emerald-bg);
+  --color-kpi-emerald-border: var(--kpi-emerald-border);
+  --color-kpi-teal: var(--kpi-teal-bg);
+  --color-kpi-teal-border: var(--kpi-teal-border);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-ink);
+    font-family: var(--font-sans);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
