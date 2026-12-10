@@ -1,0 +1,21 @@
+node_modules/
+.next/
+out/
+release/
+runtime/
+application/
+build/
+data/
+dependency-backup/
+playwright-report/
+test-results/
+e2e/
+Supplier Ledger Setup.exe
+Supplier Ledger.bat
+Stop Supplier Ledger.bat
+.env.local
+.env*.local
+*.db
+*.db-wal
+*.db-shm
+*.log

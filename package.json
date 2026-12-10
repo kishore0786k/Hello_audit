@@ -21,6 +21,8 @@
     "dist:win": "npm run electron:prepare && electron-builder --win && node scripts/assemble-portable-bundle.cjs"
   },
   "dependencies": {
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
     "adm-zip": "^0.6.1",
     "better-sqlite3": "^13.2.0",
     "lucide-react": "^1.88.0",

@@ -7,5 +7,12 @@ schemas = ["public", "storage", "graphql_public"]
 [auth]
 # This project is single-owner. Provision the owner account manually in Supabase Auth.
 # Existing provisioned users may sign in; new public sign-ups are disabled.
+site_url = "https://supplier-ledger-seven.vercel.app"
+additional_redirect_urls = [
+  "https://supplier-ledger-seven.vercel.app/**",
+  "https://*.vercel.app/**",
+  "http://127.0.0.1:3000/**",
+  "http://localhost:3000/**"
+]
 enable_signup = false
 enable_anonymous_sign_ins = false

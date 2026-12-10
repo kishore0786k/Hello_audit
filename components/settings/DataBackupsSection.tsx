@@ -38,6 +38,7 @@ export function DataBackupsSection() {
 
   const [backups, setBackups] = useState<BackupSummaryItem[]>([]);
   const [backupDirectory, setBackupDirectory] = useState<string>("");
+  const [cloudMode, setCloudMode] = useState(false);
   const [loadingList, setLoadingList] = useState(true);
   const [busyAction, setBusyAction] = useState<"create" | "restore" | null>(
     null
@@ -66,6 +67,7 @@ export function DataBackupsSection() {
         const data = (await res.json().catch(() => null)) as {
           backups?: BackupSummaryItem[];
           backupDirectory?: string;
+          cloudMode?: boolean;
           error?: string;
         } | null;
         if (!active) return;
@@ -74,6 +76,7 @@ export function DataBackupsSection() {
         }
         setBackups(data.backups ?? []);
         setBackupDirectory(data.backupDirectory ?? "");
+        setCloudMode(Boolean(data.cloudMode));
       } catch (err) {
         if (active) {
           setErrorMessage(
@@ -92,51 +95,153 @@ export function DataBackupsSection() {
 
   useEffect(() => {
     let active = true;
+    const params = new URLSearchParams(window.location.search);
+    const gdriveResult = params.get("gdrive");
+    const gdriveErr = params.get("gdrive_error");
+    if (gdriveResult || gdriveErr) {
+      params.delete("gdrive");
+      params.delete("gdrive_error");
+      const nextSearch = params.toString();
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}`
+      );
+    }
+
     const drive = window.supplierLedger?.googleDrive;
-    if (!drive) return () => { active = false; };
-    void drive.getAccount().then((account) => {
-      if (active) {
+    if (drive) {
+      void drive
+        .getAccount()
+        .then((account) => {
+          if (active) {
+            setGoogleDriveSupported(true);
+            setGoogleDriveAccount(account);
+            if (gdriveResult === "connected") {
+              setGoogleDriveStatus("Connected Google Drive account.");
+            } else if (gdriveErr) {
+              setGoogleDriveError(gdriveErr);
+            }
+          }
+        })
+        .catch((error: unknown) => {
+          if (active) {
+            setGoogleDriveSupported(true);
+            setGoogleDriveError(
+              error instanceof Error
+                ? error.message
+                : "Could not load the Google Drive account."
+            );
+          }
+        });
+      return () => {
+        active = false;
+      };
+    }
+
+    void fetch("/api/google-drive/account", { cache: "no-store" })
+      .then(async (res) => {
+        const data = (await res.json().catch(() => null)) as {
+          configured?: boolean;
+          email?: string | null;
+          error?: string;
+        } | null;
+        if (!active) return;
+        if (!res.ok || !data) {
+          throw new Error(
+            data?.error ?? "Could not load Google Drive status."
+          );
+        }
         setGoogleDriveSupported(true);
-        setGoogleDriveAccount(account);
-      }
-    }).catch((error: unknown) => {
-      if (active) {
-        setGoogleDriveSupported(true);
-        setGoogleDriveError(error instanceof Error ? error.message : "Could not load the Google Drive account.");
-      }
-    });
-    return () => { active = false; };
+        setGoogleDriveAccount({
+          configured: Boolean(data.configured),
+          email: data.email ?? null,
+        });
+        if (gdriveResult === "connected") {
+          setGoogleDriveStatus("Connected Google Drive account.");
+        } else if (gdriveErr) {
+          setGoogleDriveError(gdriveErr);
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setGoogleDriveSupported(true);
+          setGoogleDriveError(
+            error instanceof Error
+              ? error.message
+              : "Could not load Google Drive status."
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function handleGoogleDriveConnect() {
     const drive = window.supplierLedger?.googleDrive;
-    if (!drive) return;
+    if (drive) {
+      setGoogleDriveBusy("connect");
+      setGoogleDriveStatus(null);
+      setGoogleDriveError(null);
+      try {
+        const account = await drive.connect();
+        setGoogleDriveAccount(account);
+        setGoogleDriveStatus(
+          `Connected Google Drive account ${account.email}.`
+        );
+      } catch (error) {
+        setGoogleDriveError(
+          error instanceof Error
+            ? error.message
+            : "Could not connect the Google Drive account."
+        );
+      } finally {
+        setGoogleDriveBusy(null);
+      }
+      return;
+    }
+
+    if (!googleDriveAccount.configured) {
+      setGoogleDriveError(
+        "Google Drive Web OAuth is not configured. Set GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET on the server."
+      );
+      return;
+    }
     setGoogleDriveBusy("connect");
     setGoogleDriveStatus(null);
     setGoogleDriveError(null);
-    try {
-      const account = await drive.connect();
-      setGoogleDriveAccount(account);
-      setGoogleDriveStatus(`Connected Google Drive account ${account.email}.`);
-    } catch (error) {
-      setGoogleDriveError(error instanceof Error ? error.message : "Could not connect the Google Drive account.");
-    } finally {
-      setGoogleDriveBusy(null);
-    }
+    const connectUrl = new URL(
+      "/api/google-drive/connect",
+      window.location.origin
+    ).toString();
+    window.location.assign(connectUrl);
   }
 
   async function handleGoogleDriveDisconnect() {
     const drive = window.supplierLedger?.googleDrive;
-    if (!drive) return;
     setGoogleDriveBusy("disconnect");
     setGoogleDriveStatus(null);
     setGoogleDriveError(null);
     try {
-      await drive.disconnect();
+      if (drive) {
+        await drive.disconnect();
+      } else {
+        const res = await fetch("/api/google-drive/disconnect", {
+          method: "POST",
+        });
+        if (!res.ok) {
+          throw new Error("Could not disconnect the Google Drive account.");
+        }
+      }
       setGoogleDriveAccount((current) => ({ ...current, email: null }));
       setGoogleDriveStatus("Google Drive account disconnected from this app.");
     } catch (error) {
-      setGoogleDriveError(error instanceof Error ? error.message : "Could not disconnect the Google Drive account.");
+      setGoogleDriveError(
+        error instanceof Error
+          ? error.message
+          : "Could not disconnect the Google Drive account."
+      );
     } finally {
       setGoogleDriveBusy(null);
     }
@@ -144,15 +249,32 @@ export function DataBackupsSection() {
 
   async function handleGoogleDriveBackup() {
     const drive = window.supplierLedger?.googleDrive;
-    if (!drive) return;
     setGoogleDriveBusy("backup");
     setGoogleDriveStatus(null);
     setGoogleDriveError(null);
     try {
-      const backup = await drive.backup();
-      setGoogleDriveStatus(`Uploaded ${backup.filename} to Google Drive.`);
+      let filename: string;
+      if (drive) {
+        const backup = await drive.backup();
+        filename = backup.filename;
+      } else {
+        const res = await fetch("/api/google-drive/backup", { method: "POST" });
+        const data = (await res.json().catch(() => null)) as {
+          filename?: string;
+          error?: string;
+        } | null;
+        if (!res.ok || !data?.filename) {
+          throw new Error(data?.error ?? "Could not back up to Google Drive.");
+        }
+        filename = data.filename;
+      }
+      setGoogleDriveStatus(`Uploaded ${filename} to Google Drive.`);
     } catch (error) {
-      setGoogleDriveError(error instanceof Error ? error.message : "Could not back up to Google Drive.");
+      setGoogleDriveError(
+        error instanceof Error
+          ? error.message
+          : "Could not back up to Google Drive."
+      );
     } finally {
       setGoogleDriveBusy(null);
     }
@@ -386,7 +508,11 @@ export function DataBackupsSection() {
             ) : null}
           </div>
           {googleDriveSupported && !googleDriveAccount.configured ? (
-            <p className="text-xs text-ink-muted">Add a Google OAuth Desktop app client ID in <code>electron/google-drive-config.cjs</code> and rebuild to enable sign-in.</p>
+            <p className="text-xs text-ink-muted">
+              {window.supplierLedger?.googleDrive
+                ? "Add a Google OAuth Desktop app client ID in electron/google-drive-config.cjs and rebuild to enable sign-in."
+                : "Set GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET on the server to enable web Google Drive sign-in."}
+            </p>
           ) : null}
         </CardContent>
       </Card>
@@ -425,7 +551,7 @@ export function DataBackupsSection() {
                 type="button"
                 variant="secondary"
                 size="sm"
-                disabled={busyAction !== null}
+                disabled={cloudMode || busyAction !== null}
                 onClick={() => zipInputRef.current?.click()}
               >
                 <Upload className="h-3.5 w-3.5" aria-hidden="true" />
@@ -434,7 +560,7 @@ export function DataBackupsSection() {
               <Button
                 type="button"
                 size="sm"
-                disabled={busyAction !== null}
+                disabled={cloudMode || busyAction !== null}
                 onClick={handleCreateBackup}
               >
                 <FolderArchive className="h-4 w-4" aria-hidden="true" />

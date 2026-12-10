@@ -99,4 +99,28 @@ test.describe.serial("Supplier Ledger E2E journey", () => {
     await expect(hero).toContainText("₹2,500.00");
     await expect(hero).toContainText("Supplier Credit");
   });
+
+  test("exports CSV from active database and enables Google Drive access button on web", async ({
+    page,
+  }) => {
+    await page.goto("/settings");
+
+    const txExportRes = await page.request.get("/api/exports/transactions");
+    expect(txExportRes.status()).toBe(200);
+    const txCsv = await txExportRes.text();
+    expect(txCsv).toContain("Advance payment");
+    expect(txCsv).toContain("Hardware invoice");
+
+    const auditExportRes = await page.request.get("/api/exports/audit");
+    expect(auditExportRes.status()).toBe(200);
+    const auditCsv = await auditExportRes.text();
+    expect(auditCsv).toContain("Advance payment");
+
+    await page.getByRole("button", { name: /Data & Backups/i }).click();
+    const driveBtn = page.getByRole("button", {
+      name: /Add Google Drive account/i,
+    });
+    await expect(driveBtn).toBeVisible();
+    await expect(driveBtn).toBeEnabled();
+  });
 });

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { assertLocalOnlyMutationRequest } from "@/lib/local-guard";
+import { authorizeApiRequest } from "@/lib/api-auth";
 import { updateSettingsRepo } from "@/lib/ledger-repository";
+import { updateCloudSettings } from "@/lib/supabase-repository";
 import type {
   BusinessSettings,
   DateFormatOption,
@@ -11,10 +12,11 @@ import type {
 export const dynamic = "force-dynamic";
 
 export async function PATCH(request: Request) {
-  const blocked = assertLocalOnlyMutationRequest(request, {
+  const auth = await authorizeApiRequest(request, {
+    isMutation: true,
     requireJson: true,
   });
-  if (blocked) return blocked;
+  if ("errorResponse" in auth) return auth.errorResponse;
 
   try {
     const body = (await request.json()) as {
@@ -23,6 +25,16 @@ export async function PATCH(request: Request) {
       supplier?: SupplierSettings;
       business?: BusinessSettings;
     };
+
+    if (auth.context.mode === "cloud") {
+      const state = await updateCloudSettings(
+        auth.context.supabase,
+        auth.context.user.id,
+        body
+      );
+      return NextResponse.json({ state });
+    }
+
     const state = updateSettingsRepo(body);
     return NextResponse.json({ state });
   } catch (error) {

@@ -5,7 +5,8 @@ export type BalanceStatus = "payable" | "settled" | "advance";
 export type AllowedAttachmentMimeType =
   | "image/jpeg"
   | "image/png"
-  | "image/webp";
+  | "image/webp"
+  | "application/pdf";
 
 export interface InvoiceAttachment {
   id: string;

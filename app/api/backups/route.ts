@@ -1,18 +1,30 @@
 import { NextResponse } from "next/server";
+import { authorizeApiRequest } from "@/lib/api-auth";
 import {
   createLocalBackup,
   getBackupsDir,
   listLocalBackups,
 } from "@/lib/backup";
-import { assertLocalOnlyMutationRequest } from "@/lib/local-guard";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const auth = await authorizeApiRequest(request, { isMutation: false });
+  if ("errorResponse" in auth) return auth.errorResponse;
+
+  if (auth.context.mode === "cloud") {
+    return NextResponse.json({
+      backups: [],
+      backupDirectory: "Cloud (Supabase PostgreSQL + Storage)",
+      cloudMode: true,
+    });
+  }
+
   try {
     return NextResponse.json({
       backups: listLocalBackups(),
       backupDirectory: getBackupsDir(),
+      cloudMode: false,
     });
   } catch (error) {
     const message =
@@ -22,10 +34,21 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const blocked = assertLocalOnlyMutationRequest(request, {
+  const auth = await authorizeApiRequest(request, {
+    isMutation: true,
     requireJson: true,
   });
-  if (blocked) return blocked;
+  if ("errorResponse" in auth) return auth.errorResponse;
+
+  if (auth.context.mode === "cloud") {
+    return NextResponse.json(
+      {
+        error:
+          "Local directory snapshots are only available in the Windows desktop app. Use Download Backup (.zip) or Google Drive Backup on the web.",
+      },
+      { status: 400 }
+    );
+  }
 
   try {
     const backup = await createLocalBackup();

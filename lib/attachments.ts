@@ -7,10 +7,10 @@ import type {
 export const MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024;
 
 export const ALLOWED_ATTACHMENT_MIME_TYPES: readonly AllowedAttachmentMimeType[] =
-  ["image/jpeg", "image/png", "image/webp"];
+  ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 
 export const ALLOWED_ATTACHMENT_ACCEPT =
-  "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp";
+  "image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf";
 
 export function isAllowedAttachmentMimeType(
   mimeType: string
@@ -29,7 +29,7 @@ export function validateAttachmentFile(
   }
 
   if (!isAllowedAttachmentMimeType(file.type)) {
-    return `Unsupported format for "${file.name}". Only JPEG, PNG, and WebP images are allowed.`;
+    return `Unsupported format for "${file.name}". Only JPEG, PNG, WebP, and PDF files are allowed.`;
   }
 
   if (file.size > maxSizeBytes) {

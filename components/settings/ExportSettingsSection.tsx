@@ -105,8 +105,21 @@ export function ExportSettingsSection() {
     }
 
     try {
-      const images = await collectAttachmentImages(stateForExport);
-      const html = buildLedgerReportHtml(stateForExport, images);
+      let freshState = stateForExport;
+      try {
+        const res = await fetch("/api/ledger", {
+          method: "GET",
+          cache: "no-store",
+        });
+        if (res.ok) {
+          freshState = (await res.json()) as LedgerBootstrapState;
+        }
+      } catch {
+        // Fall back to current in-memory ledger state if offline
+      }
+
+      const images = await collectAttachmentImages(freshState);
+      const html = buildLedgerReportHtml(freshState, images);
       const filename = `SupplierLedger_Report_${getExportDateStamp()}.pdf`;
 
       if (nativeWindow) {

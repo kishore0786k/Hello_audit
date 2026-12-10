@@ -48,7 +48,7 @@ function initializeSchema(db: Database.Database): void {
       id TEXT PRIMARY KEY,
       transaction_id TEXT NOT NULL,
       filename TEXT NOT NULL,
-      mime_type TEXT NOT NULL CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/webp')),
+      mime_type TEXT NOT NULL CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/webp', 'application/pdf')),
       size_bytes INTEGER NOT NULL CHECK (size_bytes > 0 AND size_bytes <= 10485760),
       storage_path TEXT NOT NULL,
       created_at TEXT NOT NULL
