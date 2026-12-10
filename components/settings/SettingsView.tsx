@@ -62,7 +62,6 @@ const SETTINGS_SECTIONS: {
 export function SettingsView({ appVersion }: SettingsViewProps) {
   const {
     settings,
-    recalculationPending,
     updateDateFormat,
     updateTheme,
     updateSupplierAndBusiness,
@@ -101,13 +100,7 @@ export function SettingsView({ appVersion }: SettingsViewProps) {
         breadcrumb={`${APP_NAME} / Settings`}
         title="Settings"
         subtitle="Manage supplier information, business details, application preferences and data-management options."
-        badge={
-          recalculationPending ? (
-            <StatusBadge tone="pending">Balance Pending</StatusBadge>
-          ) : (
-            <StatusBadge tone="neutral">Local Session</StatusBadge>
-          )
-        }
+        badge={<StatusBadge tone="neutral">Local Session</StatusBadge>}
       />
 
       {feedback ? (

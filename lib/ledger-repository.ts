@@ -4,18 +4,11 @@ import {
   sortAuditEventsNewestFirst,
 } from "@/lib/audit";
 import { getDb } from "@/lib/db";
-import {
-  compareTransactionsChronological,
-  doesRestoringAffectSubsequentBalances,
-  formatINR,
-  MAX_ENTRY_PAISE,
-  recalculateLedger,
-} from "@/lib/finance";
+import { MAX_ENTRY_PAISE } from "@/lib/finance";
 import { isValidISODate } from "@/lib/formatters";
 import type { AuditEvent, AuditEventType, AuditFieldChange } from "@/types/audit";
 import type {
   AllowedAttachmentMimeType,
-  InclusionStatus,
   InvoiceAttachment,
   TransactionRecordInput,
 } from "@/types/ledger";
@@ -27,14 +20,8 @@ import type {
   ThemeOption,
 } from "@/types/settings";
 
-export type RestoreMode = "include_in_balance" | "reference_only";
-
 export interface LedgerBootstrapState {
-  verifiedRecords: TransactionRecordInput[];
-  stagedRecords: TransactionRecordInput[];
-  recalculationPending: boolean;
-  pendingFromDate: string | null;
-  pendingEditedIds: string[];
+  records: TransactionRecordInput[];
   auditEvents: AuditEvent[];
   settings: AppSettings;
 }
@@ -49,9 +36,6 @@ interface TransactionRow {
   billed_paise: number;
   paid_paise: number;
   deleted_at: string | null;
-  last_verified_resulting_paise: number | null;
-  inclusion_status: InclusionStatus;
-  restored_at: string | null;
 }
 
 interface AttachmentRow {
@@ -76,12 +60,6 @@ interface AuditRow {
   attachment_filename: string | null;
   changes_json: string;
   summary_note: string | null;
-}
-
-interface RecalcStateRow {
-  pending: number;
-  pending_from_date: string | null;
-  pending_edited_ids_json: string;
 }
 
 interface SettingsRow {
@@ -119,11 +97,7 @@ function mapTransactionRow(
     billedPaise: row.billed_paise,
     paidPaise: row.paid_paise,
     attachments: attachmentsByTx.get(row.id) ?? [],
-    isMock: false,
     deletedAt: row.deleted_at,
-    lastVerifiedResultingPaise: row.last_verified_resulting_paise,
-    inclusionStatus: row.inclusion_status,
-    restoredAt: row.restored_at,
   };
 }
 
@@ -228,36 +202,15 @@ export function getLedgerBootstrapState(): LedgerBootstrapState {
   const db = getDb();
   const attachmentsByTx = loadAttachmentsMap();
 
-  const verifiedRows = db
-    .prepare(`SELECT * FROM transactions ORDER BY sequence ASC`)
-    .all() as TransactionRow[];
-  const verifiedRecords = verifiedRows.map((row) =>
-    mapTransactionRow(row, attachmentsByTx)
-  );
-
-  const recalcRow = db
+  const rows = db
     .prepare(
-      `SELECT pending, pending_from_date, pending_edited_ids_json
-       FROM recalculation_state WHERE id = 1`
+      `SELECT id, sequence, tx_date, created_at, description, invoice_reference,
+              billed_paise, paid_paise, deleted_at
+       FROM transactions
+       ORDER BY sequence ASC`
     )
-    .get() as RecalcStateRow;
-
-  const recalculationPending = recalcRow.pending === 1;
-  const pendingEditedIds = JSON.parse(
-    recalcRow.pending_edited_ids_json || "[]"
-  ) as string[];
-
-  let stagedRecords = verifiedRecords;
-  if (recalculationPending) {
-    const stagedRows = db
-      .prepare(`SELECT * FROM staged_transactions ORDER BY sequence ASC`)
-      .all() as TransactionRow[];
-    if (stagedRows.length > 0) {
-      stagedRecords = stagedRows.map((row) =>
-        mapTransactionRow(row, attachmentsByTx)
-      );
-    }
-  }
+    .all() as TransactionRow[];
+  const records = rows.map((row) => mapTransactionRow(row, attachmentsByTx));
 
   const auditRows = db
     .prepare(`SELECT * FROM audit_events ORDER BY sequence DESC`)
@@ -299,11 +252,7 @@ export function getLedgerBootstrapState(): LedgerBootstrapState {
     : DEFAULT_APP_SETTINGS;
 
   return {
-    verifiedRecords,
-    stagedRecords,
-    recalculationPending,
-    pendingFromDate: recalcRow.pending_from_date,
-    pendingEditedIds,
+    records,
     auditEvents,
     settings,
   };
@@ -319,7 +268,7 @@ function validatePaisePair(billedPaise: number, paidPaise: number): void {
     paidPaise > MAX_ENTRY_PAISE ||
     (billedPaise === 0 && paidPaise === 0)
   ) {
-    throw new Error("Invalid monetary amounts.");
+    throw new Error("Invalid billed or paid amount.");
   }
 }
 
@@ -338,33 +287,25 @@ export function addTransactionRepo(entry: {
 
   const db = getDb();
   const tx = db.transaction(() => {
-    const recalc = db
-      .prepare(`SELECT pending FROM recalculation_state WHERE id = 1`)
-      .get() as { pending: number };
-    if (recalc.pending === 1) {
-      throw new Error("Cannot add transaction while balance recalculation is pending.");
-    }
-
-    const maxSeqRow = db
+    const maxRow = db
       .prepare(`SELECT COALESCE(MAX(sequence), 0) AS max_seq FROM transactions`)
       .get() as { max_seq: number };
-    const nextSequence = maxSeqRow.max_seq + 1;
-    const now = new Date().toISOString();
-    const txId = `tx-${nextSequence}-${Date.now()}`;
+    const nextSequence = maxRow.max_seq + 1;
+    const id = `tx-${Date.now()}-${nextSequence}`;
+    const nowIso = new Date().toISOString();
     const trimmedDesc = entry.description.trim();
     const trimmedRef = entry.invoiceReference?.trim() || null;
 
     db.prepare(
       `INSERT INTO transactions (
         id, sequence, tx_date, created_at, description, invoice_reference,
-        billed_paise, paid_paise, deleted_at, last_verified_resulting_paise,
-        inclusion_status, restored_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 'included', NULL)`
+        billed_paise, paid_paise, deleted_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`
     ).run(
-      txId,
+      id,
       nextSequence,
       entry.date,
-      now,
+      nowIso,
       trimmedDesc,
       trimmedRef,
       entry.billedPaise,
@@ -372,72 +313,39 @@ export function addTransactionRepo(entry: {
     );
 
     const attachments = entry.attachments ?? [];
-    if (attachments.length > 0) {
-      syncTransactionAttachments(txId, attachments);
-    }
+    syncTransactionAttachments(id, attachments);
 
-    const parts: string[] = [];
-    if (entry.billedPaise > 0) parts.push(`Billed ${formatINR(entry.billedPaise)}`);
-    if (entry.paidPaise > 0) parts.push(`Paid ${formatINR(entry.paidPaise)}`);
-
-    appendAuditEventsDb([
+    const events: Omit<AuditEvent, "id" | "sequence">[] = [
       {
-        transactionId: txId,
+        transactionId: id,
         eventType: "transaction_created",
-        timestamp: now,
+        timestamp: nowIso,
         transactionDescription: trimmedDesc,
         invoiceReference: trimmedRef ?? undefined,
         changes: [],
-        summaryNote: parts.join(" • "),
-        isSample: false,
+        summaryNote: "New transaction added to ledger.",
       },
-      ...attachments.map((att) => ({
-        transactionId: txId,
-        eventType: "invoice_attachment_added" as const,
-        timestamp: now,
+    ];
+
+    for (const att of attachments) {
+      events.push({
+        transactionId: id,
+        eventType: "invoice_attachment_added",
+        timestamp: nowIso,
         transactionDescription: trimmedDesc,
         invoiceReference: trimmedRef ?? undefined,
         attachmentId: att.id,
         attachmentFilename: att.filename,
         changes: [],
-        summaryNote: `Attached invoice image "${att.filename}".`,
-        isSample: false,
-      })),
-    ]);
+        summaryNote: `Attached invoice file "${att.filename}".`,
+      });
+    }
+
+    appendAuditEventsDb(events);
   });
 
   tx.immediate();
   return getLedgerBootstrapState();
-}
-
-function insertTransactionRowsIntoTable(
-  table: "transactions" | "staged_transactions",
-  rows: readonly TransactionRecordInput[]
-): void {
-  const db = getDb();
-  const stmt = db.prepare(
-    `INSERT INTO ${table} (
-      id, sequence, tx_date, created_at, description, invoice_reference,
-      billed_paise, paid_paise, deleted_at, last_verified_resulting_paise,
-      inclusion_status, restored_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  );
-  for (const r of rows) {
-    stmt.run(
-      r.id,
-      r.sequence,
-      r.date,
-      r.createdAt ?? new Date().toISOString(),
-      r.description,
-      r.invoiceReference ?? null,
-      r.billedPaise,
-      r.paidPaise,
-      r.deletedAt ?? null,
-      r.lastVerifiedResultingPaise ?? null,
-      r.inclusionStatus ?? "included",
-      r.restoredAt ?? null
-    );
-  }
 }
 
 export function updateTransactionRepo(
@@ -449,194 +357,136 @@ export function updateTransactionRepo(
     billedPaise: number;
     paidPaise: number;
     attachments?: InvoiceAttachment[];
-    requiresRecalculation: boolean;
   }
-): {
-  outcome: "pending" | "verified" | "metadata_while_pending";
-  state: LedgerBootstrapState;
-} {
+): { state: LedgerBootstrapState } {
   if (!isValidISODate(payload.date)) {
     throw new Error("Invalid transaction date.");
   }
   validatePaisePair(payload.billedPaise, payload.paidPaise);
 
   const db = getDb();
-  let outcome: "pending" | "verified" | "metadata_while_pending" = "verified";
-
   const tx = db.transaction(() => {
     const current = getLedgerBootstrapState();
-    const existing = current.stagedRecords.find((r) => r.id === id);
+    const existing = current.records.find((r) => r.id === id);
     if (!existing) {
       throw new Error("Transaction not found.");
     }
 
-    const trimmedDesc = payload.description.trim();
-    const trimmedRef = payload.invoiceReference?.trim() || undefined;
+    const nowIso = new Date().toISOString();
+    const trimmedDescription = payload.description.trim();
+    const trimmedInvoiceReference =
+      payload.invoiceReference?.trim() || undefined;
+    const nextAttachments = payload.attachments ?? existing.attachments ?? [];
+
+    const existingAttachmentIds = new Set(
+      (existing.attachments ?? []).map((a) => a.id)
+    );
+    const nextAttachmentIds = new Set(nextAttachments.map((a) => a.id));
+
+    const addedAttachments = nextAttachments.filter(
+      (a) => !existingAttachmentIds.has(a.id)
+    );
+    const removedAttachments = (existing.attachments ?? []).filter(
+      (a) => !nextAttachmentIds.has(a.id)
+    );
+
     const changes = buildTransactionFieldChanges(existing, {
-      ...payload,
-      description: trimmedDesc,
-      invoiceReference: trimmedRef,
+      date: payload.date,
+      description: trimmedDescription,
+      invoiceReference: trimmedInvoiceReference,
+      billedPaise: payload.billedPaise,
+      paidPaise: payload.paidPaise,
     });
-    const now = new Date().toISOString();
-
-    const prevAttachments = existing.attachments ?? [];
-    const nextAttachments = payload.attachments ?? prevAttachments;
-    const prevAttIds = new Set(prevAttachments.map((a) => a.id));
-    const nextAttIds = new Set(nextAttachments.map((a) => a.id));
-    const addedAttachments = nextAttachments.filter((a) => !prevAttIds.has(a.id));
-    const removedAttachments = prevAttachments.filter((a) => !nextAttIds.has(a.id));
-
-    syncTransactionAttachments(id, nextAttachments);
-
-    const eventsToAppend: Omit<AuditEvent, "id" | "sequence">[] = [];
-    if (changes.length > 0) {
-      eventsToAppend.push({
-        transactionId: id,
-        eventType: "transaction_updated",
-        timestamp: now,
-        transactionDescription: trimmedDesc,
-        invoiceReference: trimmedRef,
-        changes,
-        isSample: false,
-      });
-    }
-    for (const att of addedAttachments) {
-      eventsToAppend.push({
-        transactionId: id,
-        eventType: "invoice_attachment_added",
-        timestamp: now,
-        transactionDescription: trimmedDesc,
-        invoiceReference: trimmedRef,
-        attachmentId: att.id,
-        attachmentFilename: att.filename,
-        changes: [],
-        summaryNote: `Attached invoice image "${att.filename}".`,
-        isSample: false,
-      });
-    }
-    for (const att of removedAttachments) {
-      eventsToAppend.push({
-        transactionId: id,
-        eventType: "invoice_attachment_removed",
-        timestamp: now,
-        transactionDescription: trimmedDesc,
-        invoiceReference: trimmedRef,
-        attachmentId: att.id,
-        attachmentFilename: att.filename,
-        changes: [],
-        summaryNote: `Removed invoice image "${att.filename}".`,
-        isSample: false,
-      });
-    }
-    appendAuditEventsDb(eventsToAppend);
-
-    if (current.recalculationPending) {
-      db.prepare(
-        `UPDATE staged_transactions
-         SET description = ?, invoice_reference = ?
-         WHERE id = ?`
-      ).run(trimmedDesc, trimmedRef ?? null, id);
-      outcome = "metadata_while_pending";
-      return;
-    }
-
-    if (payload.requiresRecalculation) {
-      db.prepare(`DELETE FROM staged_transactions`).run();
-      const updatedStaged = current.stagedRecords.map((rec) =>
-        rec.id === id
-          ? {
-              ...rec,
-              date: payload.date,
-              description: trimmedDesc,
-              invoiceReference: trimmedRef,
-              billedPaise: payload.billedPaise,
-              paidPaise: payload.paidPaise,
-            }
-          : rec
-      );
-      insertTransactionRowsIntoTable("staged_transactions", updatedStaged);
-
-      const earliestAffectedDate =
-        existing.date < payload.date ? existing.date : payload.date;
-      const nextFromDate =
-        current.pendingFromDate && current.pendingFromDate < earliestAffectedDate
-          ? current.pendingFromDate
-          : earliestAffectedDate;
-      const nextEditedIds = current.pendingEditedIds.includes(id)
-        ? current.pendingEditedIds
-        : [...current.pendingEditedIds, id];
-
-      db.prepare(
-        `UPDATE recalculation_state
-         SET pending = 1, pending_from_date = ?, pending_edited_ids_json = ?
-         WHERE id = 1`
-      ).run(nextFromDate, JSON.stringify(nextEditedIds));
-
-      outcome = "pending";
-      return;
-    }
 
     db.prepare(
       `UPDATE transactions
-       SET tx_date = ?, description = ?, invoice_reference = ?, billed_paise = ?, paid_paise = ?
+       SET tx_date = ?, description = ?, invoice_reference = ?,
+           billed_paise = ?, paid_paise = ?
        WHERE id = ?`
     ).run(
       payload.date,
-      trimmedDesc,
-      trimmedRef ?? null,
+      trimmedDescription,
+      trimmedInvoiceReference ?? null,
       payload.billedPaise,
       payload.paidPaise,
       id
     );
-    outcome = "verified";
+
+    syncTransactionAttachments(id, nextAttachments);
+
+    const events: Omit<AuditEvent, "id" | "sequence">[] = [];
+    if (changes.length > 0) {
+      events.push({
+        transactionId: id,
+        eventType: "transaction_updated",
+        timestamp: nowIso,
+        transactionDescription: trimmedDescription,
+        invoiceReference: trimmedInvoiceReference,
+        changes,
+        summaryNote: "Transaction updated and running balances recalculated.",
+      });
+    }
+
+    for (const att of addedAttachments) {
+      events.push({
+        transactionId: id,
+        eventType: "invoice_attachment_added",
+        timestamp: nowIso,
+        transactionDescription: trimmedDescription,
+        invoiceReference: trimmedInvoiceReference,
+        attachmentId: att.id,
+        attachmentFilename: att.filename,
+        changes: [],
+        summaryNote: `Attached invoice file "${att.filename}".`,
+      });
+    }
+
+    for (const att of removedAttachments) {
+      events.push({
+        transactionId: id,
+        eventType: "invoice_attachment_removed",
+        timestamp: nowIso,
+        transactionDescription: trimmedDescription,
+        invoiceReference: trimmedInvoiceReference,
+        attachmentId: att.id,
+        attachmentFilename: att.filename,
+        changes: [],
+        summaryNote: `Removed invoice file "${att.filename}".`,
+      });
+    }
+
+    appendAuditEventsDb(events);
   });
 
   tx.immediate();
-  return { outcome, state: getLedgerBootstrapState() };
+  return { state: getLedgerBootstrapState() };
 }
 
-export function softDeleteTransactionRepo(
-  id: string,
-  lastVerifiedResultingPaise?: number | null
-): LedgerBootstrapState {
+export function softDeleteTransactionRepo(id: string): LedgerBootstrapState {
   const db = getDb();
   const tx = db.transaction(() => {
-    const recalc = db
-      .prepare(`SELECT pending FROM recalculation_state WHERE id = 1`)
-      .get() as { pending: number };
-    if (recalc.pending === 1) {
-      throw new Error("Cannot delete transaction while recalculation is pending.");
+    const current = getLedgerBootstrapState();
+    const target = current.records.find((r) => r.id === id);
+    if (!target || target.deletedAt) {
+      throw new Error("Active transaction not found.");
     }
 
-    const existing = db
-      .prepare(`SELECT * FROM transactions WHERE id = ?`)
-      .get(id) as TransactionRow | undefined;
-    if (!existing) {
-      throw new Error("Transaction not found.");
-    }
-
-    const deletedAt = new Date().toISOString();
-    const snapshot =
-      lastVerifiedResultingPaise ??
-      existing.last_verified_resulting_paise ??
-      null;
-
-    db.prepare(
-      `UPDATE transactions
-       SET deleted_at = ?, last_verified_resulting_paise = ?
-       WHERE id = ?`
-    ).run(deletedAt, snapshot, id);
+    const nowIso = new Date().toISOString();
+    db.prepare(`UPDATE transactions SET deleted_at = ? WHERE id = ?`).run(
+      nowIso,
+      id
+    );
 
     appendAuditEventsDb([
       {
-        transactionId: id,
+        transactionId: target.id,
         eventType: "transaction_deleted",
-        timestamp: deletedAt,
-        transactionDescription: existing.description,
-        invoiceReference: existing.invoice_reference ?? undefined,
+        timestamp: nowIso,
+        transactionDescription: target.description,
+        invoiceReference: target.invoiceReference,
         changes: [],
-        summaryNote: "Soft-deleted and moved to Recycle Bin.",
-        isSample: false,
+        summaryNote:
+          "Transaction moved to Recycle Bin and excluded from active balance.",
       },
     ]);
   });
@@ -645,203 +495,36 @@ export function softDeleteTransactionRepo(
   return getLedgerBootstrapState();
 }
 
-export function restoreTransactionRepo(
-  id: string,
-  mode: RestoreMode
-): {
-  outcome: "included_verified" | "included_pending" | "reference_only" | "blocked";
+export function restoreTransactionRepo(id: string): {
   state: LedgerBootstrapState;
 } {
   const db = getDb();
-  let outcome:
-    | "included_verified"
-    | "included_pending"
-    | "reference_only"
-    | "blocked" = "blocked";
-
   const tx = db.transaction(() => {
     const current = getLedgerBootstrapState();
-    const existing = current.stagedRecords.find((r) => r.id === id);
+    const existing = current.records.find((r) => r.id === id);
     if (!existing || !existing.deletedAt) {
-      outcome = "blocked";
-      return;
+      throw new Error("Deleted transaction not found.");
     }
 
-    if (mode === "include_in_balance" && current.recalculationPending) {
-      outcome = "blocked";
-      return;
-    }
-
-    const now = new Date().toISOString();
-
-    if (mode === "reference_only") {
-      const targetTable = current.recalculationPending
-        ? "staged_transactions"
-        : "transactions";
-      db.prepare(
-        `UPDATE ${targetTable}
-         SET deleted_at = NULL, inclusion_status = 'excluded_reference', restored_at = ?
-         WHERE id = ?`
-      ).run(now, id);
-
-      appendAuditEventsDb([
-        {
-          transactionId: id,
-          eventType: "transaction_restored",
-          timestamp: now,
-          transactionDescription: existing.description,
-          invoiceReference: existing.invoiceReference,
-          changes: [],
-          summaryNote: "Restored from Recycle Bin.",
-          isSample: false,
-        },
-        {
-          transactionId: id,
-          eventType: "transaction_restored_reference_only",
-          timestamp: now,
-          transactionDescription: existing.description,
-          invoiceReference: existing.invoiceReference,
-          changes: [],
-          summaryNote:
-            "Marked Excluded from Balance — active financial totals unchanged.",
-          isSample: false,
-        },
-      ]);
-
-      outcome = "reference_only";
-      return;
-    }
-
-    const activeRecords = current.stagedRecords.filter(
-      (rec) => !rec.deletedAt && rec.inclusionStatus !== "excluded_reference"
-    );
-    const restoredCandidate: TransactionRecordInput = {
-      ...existing,
-      deletedAt: null,
-      inclusionStatus: "included",
-      restoredAt: now,
-    };
-
-    const requiresRecalculation = doesRestoringAffectSubsequentBalances(
-      activeRecords,
-      restoredCandidate
-    );
+    const nowIso = new Date().toISOString();
+    db.prepare(`UPDATE transactions SET deleted_at = NULL WHERE id = ?`).run(id);
 
     appendAuditEventsDb([
       {
         transactionId: id,
         eventType: "transaction_restored",
-        timestamp: now,
+        timestamp: nowIso,
         transactionDescription: existing.description,
         invoiceReference: existing.invoiceReference,
         changes: [],
-        summaryNote: "Restored from Recycle Bin.",
-        isSample: false,
-      },
-      {
-        transactionId: id,
-        eventType: "transaction_included_in_balance",
-        timestamp: now,
-        transactionDescription: existing.description,
-        invoiceReference: existing.invoiceReference,
-        changes: [],
-        summaryNote: requiresRecalculation
-          ? "Included in balance — historical recalculation pending."
-          : "Included in active financial balance.",
-        isSample: false,
-      },
-    ]);
-
-    if (requiresRecalculation) {
-      db.prepare(`DELETE FROM staged_transactions`).run();
-      const nextRecords = current.stagedRecords.map((rec) =>
-        rec.id === id ? restoredCandidate : rec
-      );
-      insertTransactionRowsIntoTable("staged_transactions", nextRecords);
-
-      const nextFromDate =
-        current.pendingFromDate &&
-        current.pendingFromDate < restoredCandidate.date
-          ? current.pendingFromDate
-          : restoredCandidate.date;
-      const nextEditedIds = current.pendingEditedIds.includes(id)
-        ? current.pendingEditedIds
-        : [...current.pendingEditedIds, id];
-
-      db.prepare(
-        `UPDATE recalculation_state
-         SET pending = 1, pending_from_date = ?, pending_edited_ids_json = ?
-         WHERE id = 1`
-      ).run(nextFromDate, JSON.stringify(nextEditedIds));
-
-      outcome = "included_pending";
-      return;
-    }
-
-    db.prepare(
-      `UPDATE transactions
-       SET deleted_at = NULL, inclusion_status = 'included', restored_at = ?
-       WHERE id = ?`
-    ).run(now, id);
-    outcome = "included_verified";
-  });
-
-  tx.immediate();
-  return { outcome, state: getLedgerBootstrapState() };
-}
-
-export function confirmRecalculationRepo(): LedgerBootstrapState {
-  const db = getDb();
-  const tx = db.transaction(() => {
-    const current = getLedgerBootstrapState();
-    if (!current.recalculationPending) {
-      return;
-    }
-
-    const sortedVerified = [...current.stagedRecords].sort((a, b) =>
-      compareTransactionsChronological(a, b)
-    );
-    const nextLedger = recalculateLedger(sortedVerified);
-
-    db.prepare(`DELETE FROM transactions`).run();
-    insertTransactionRowsIntoTable("transactions", sortedVerified);
-    db.prepare(`DELETE FROM staged_transactions`).run();
-    db.prepare(
-      `UPDATE recalculation_state
-       SET pending = 0, pending_from_date = NULL, pending_edited_ids_json = '[]'
-       WHERE id = 1`
-    ).run();
-
-    appendAuditEventsDb([
-      {
-        transactionId: current.pendingEditedIds[0] ?? "ledger",
-        eventType: "balance_recalculation_completed",
-        timestamp: new Date().toISOString(),
-        transactionDescription: "Ledger chronological balance recalculation",
-        changes: [],
-        summaryNote: `Verified Supplier Credit Balance: ${formatINR(nextLedger.summary.outstandingPayablePaise)}`,
-        isSample: false,
+        summaryNote:
+          "Transaction restored from Recycle Bin and balances recalculated.",
       },
     ]);
   });
 
   tx.immediate();
-  return getLedgerBootstrapState();
-}
-
-export function discardPendingChangesRepo(): LedgerBootstrapState {
-  const db = getDb();
-  const tx = db.transaction(() => {
-    db.prepare(`DELETE FROM staged_transactions`).run();
-    db.prepare(
-      `UPDATE recalculation_state
-       SET pending = 0, pending_from_date = NULL, pending_edited_ids_json = '[]'
-       WHERE id = 1`
-    ).run();
-  });
-
-  tx.immediate();
-  return getLedgerBootstrapState();
+  return { state: getLedgerBootstrapState() };
 }
 
 export function updateSettingsRepo(patch: {

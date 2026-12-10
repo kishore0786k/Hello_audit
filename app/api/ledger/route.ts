@@ -2,13 +2,10 @@ import { NextResponse } from "next/server";
 import { assertLocalOnlyMutationRequest } from "@/lib/local-guard";
 import {
   addTransactionRepo,
-  confirmRecalculationRepo,
-  discardPendingChangesRepo,
   getLedgerBootstrapState,
   restoreTransactionRepo,
   softDeleteTransactionRepo,
   updateTransactionRepo,
-  type RestoreMode,
 } from "@/lib/ledger-repository";
 import type { InvoiceAttachment } from "@/types/ledger";
 
@@ -56,32 +53,19 @@ export async function POST(request: Request) {
           billedPaise: number;
           paidPaise: number;
           attachments?: InvoiceAttachment[];
-          requiresRecalculation: boolean;
         };
         const result = updateTransactionRepo(id, payload);
         return NextResponse.json(result);
       }
       case "softDelete": {
         const id = body.id as string;
-        const lastVerifiedResultingPaise =
-          (body.lastVerifiedResultingPaise as number | null | undefined) ??
-          null;
-        const state = softDeleteTransactionRepo(id, lastVerifiedResultingPaise);
+        const state = softDeleteTransactionRepo(id);
         return NextResponse.json({ state });
       }
       case "restore": {
         const id = body.id as string;
-        const mode = body.mode as RestoreMode;
-        const result = restoreTransactionRepo(id, mode);
+        const result = restoreTransactionRepo(id);
         return NextResponse.json(result);
-      }
-      case "confirmRecalculation": {
-        const state = confirmRecalculationRepo();
-        return NextResponse.json({ state });
-      }
-      case "discardPending": {
-        const state = discardPendingChangesRepo();
-        return NextResponse.json({ state });
       }
       default:
         return NextResponse.json(

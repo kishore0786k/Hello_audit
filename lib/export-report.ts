@@ -88,7 +88,7 @@ function reportDateTime(date: Date): string {
 }
 
 function reportPeriod(state: LedgerBootstrapState): string {
-  const dates = state.verifiedRecords
+  const dates = state.records
     .filter((record) => !record.deletedAt)
     .map((record) => record.date)
     .filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date))
@@ -105,7 +105,7 @@ export function buildLedgerReportHtml(
   imageDataUrls: Readonly<Record<string, string>> = {},
   generatedAt = new Date()
 ): string {
-  const { summary } = recalculateLedger(state.verifiedRecords);
+  const { summary } = recalculateLedger(state.records);
   const transactions = buildTransactionExportRows(state);
   const auditRows = buildAuditExportRows(state);
   const supplierName = state.settings.supplier.name.trim() || "—";

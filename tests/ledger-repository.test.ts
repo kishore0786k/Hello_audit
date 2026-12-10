@@ -6,8 +6,6 @@ import { closeDb, getDb } from "@/lib/db";
 import { recalculateLedger } from "@/lib/finance";
 import {
   addTransactionRepo,
-  confirmRecalculationRepo,
-  discardPendingChangesRepo,
   getLedgerBootstrapState,
   restoreTransactionRepo,
   softDeleteTransactionRepo,
@@ -39,9 +37,8 @@ describe("SQLite ledger repository persistence", () => {
 
   it("initializes a clean empty ledger and preserves records across DB close and reopen", () => {
     const initial = getLedgerBootstrapState();
-    expect(initial.verifiedRecords).toEqual([]);
+    expect(initial.records).toEqual([]);
     expect(initial.auditEvents).toEqual([]);
-    expect(initial.recalculationPending).toBe(false);
     expect(initial.settings.supplier.name).toBe("Spider");
     expect(initial.settings.supplier.code).toBe("SUP-01");
 
@@ -62,15 +59,15 @@ describe("SQLite ledger repository persistence", () => {
     // Simulate full application restart
     closeDb();
     const reopened = getLedgerBootstrapState();
-    expect(reopened.verifiedRecords).toHaveLength(2);
+    expect(reopened.records).toHaveLength(2);
     expect(reopened.auditEvents).toHaveLength(2);
 
-    const ledger = recalculateLedger(reopened.verifiedRecords);
+    const ledger = recalculateLedger(reopened.records);
     expect(ledger.summary.outstandingPayablePaise).toBe(600_000); // ₹6,000 Supplier Credit
     expect(ledger.summary.outstandingStatus).toBe("advance");
   });
 
-  it("persists staged recalculation across restarts and supports confirm & discard", () => {
+  it("recalculates chronological balances immediately on edit and persists across restarts", () => {
     const s1 = addTransactionRepo({
       date: "2026-12-01",
       description: "First payment",
@@ -84,74 +81,42 @@ describe("SQLite ledger repository persistence", () => {
       billedPaise: 300_000,
     });
 
-    const firstId = s1.verifiedRecords[0]!.id;
+    const firstId = s1.records[0]!.id;
     const upd = updateTransactionRepo(firstId, {
       date: "2026-12-01",
       description: "First payment",
       billedPaise: 0,
       paidPaise: 1_200_000,
-      requiresRecalculation: true,
     });
-    expect(upd.outcome).toBe("pending");
+    expect(
+      recalculateLedger(upd.state.records).summary.outstandingPayablePaise
+    ).toBe(900_000);
 
-    // Reopen DB while recalculation is pending
+    // Reopen DB and verify updated balance and audit trail persist
     closeDb();
-    const whilePending = getLedgerBootstrapState();
-    expect(whilePending.recalculationPending).toBe(true);
+    const reopened = getLedgerBootstrapState();
     expect(
-      recalculateLedger(whilePending.verifiedRecords).summary
-        .outstandingPayablePaise
-    ).toBe(700_000);
-    expect(
-      recalculateLedger(whilePending.stagedRecords).summary
-        .outstandingPayablePaise
+      recalculateLedger(reopened.records).summary.outstandingPayablePaise
     ).toBe(900_000);
-
-    // Confirm recalculation
-    const confirmed = confirmRecalculationRepo();
-    expect(confirmed.recalculationPending).toBe(false);
-    expect(
-      recalculateLedger(confirmed.verifiedRecords).summary
-        .outstandingPayablePaise
-    ).toBe(900_000);
-    expect(confirmed.auditEvents[0]?.eventType).toBe(
-      "balance_recalculation_completed"
-    );
-
-    // Stage another edit and discard it
-    updateTransactionRepo(firstId, {
-      date: "2026-12-01",
-      description: "First payment",
-      billedPaise: 0,
-      paidPaise: 1_500_000,
-      requiresRecalculation: true,
-    });
-    const discarded = discardPendingChangesRepo();
-    expect(discarded.recalculationPending).toBe(false);
-    expect(
-      recalculateLedger(discarded.verifiedRecords).summary
-        .outstandingPayablePaise
-    ).toBe(900_000);
+    expect(reopened.auditEvents[0]?.eventType).toBe("transaction_updated");
   });
 
-  it("persists soft-delete, two-mode restore, settings, and enforces append-only audit triggers", () => {
+  it("persists soft-delete, restore, settings, and enforces append-only audit triggers", () => {
     const s1 = addTransactionRepo({
       date: "2026-12-01",
       description: "Entry to delete",
       paidPaise: 500_000,
       billedPaise: 0,
     });
-    const txId = s1.verifiedRecords[0]!.id;
+    const txId = s1.records[0]!.id;
 
-    const afterDelete = softDeleteTransactionRepo(txId, 500_000);
-    expect(recalculateLedger(afterDelete.verifiedRecords).summary.transactionCount).toBe(0);
+    const afterDelete = softDeleteTransactionRepo(txId);
+    expect(recalculateLedger(afterDelete.records).summary.transactionCount).toBe(0);
 
-    const restored = restoreTransactionRepo(txId, "reference_only");
-    expect(restored.outcome).toBe("reference_only");
+    const restored = restoreTransactionRepo(txId);
     expect(
-      recalculateLedger(restored.state.verifiedRecords).summary
-        .outstandingPayablePaise
-    ).toBe(0);
+      recalculateLedger(restored.state.records).summary.outstandingPayablePaise
+    ).toBe(500_000);
 
     updateSettingsRepo({ dateFormat: "YYYY-MM-DD", theme: "dark" });
     closeDb();

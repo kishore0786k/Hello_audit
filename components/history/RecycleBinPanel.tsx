@@ -357,9 +357,7 @@ export function RecycleBinPanel({
                             : "—"}
                         </td>
                         <td className="px-3 py-3.5 align-top text-right text-[13px] font-medium whitespace-nowrap tabular-nums text-slate-800 xl:px-4 dark:text-slate-200">
-                          {typeof rec.lastVerifiedResultingPaise === "number"
-                            ? formatINR(rec.lastVerifiedResultingPaise)
-                            : "—"}
+                          {formatINR(rec.paidPaise - rec.billedPaise)}
                         </td>
                         <td className="px-3 py-3.5 align-top text-xs whitespace-nowrap text-slate-500 xl:px-4 dark:text-slate-400">
                           {rec.deletedAt
@@ -449,12 +447,10 @@ export function RecycleBinPanel({
                       </div>
                       <div className="text-right">
                         <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                          Last Verified
+                          Net
                         </p>
                         <p className="mt-0.5 text-[13px] font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-                          {typeof rec.lastVerifiedResultingPaise === "number"
-                            ? formatINR(rec.lastVerifiedResultingPaise)
-                            : "—"}
+                          {formatINR(rec.paidPaise - rec.billedPaise)}
                         </p>
                       </div>
                     </div>
@@ -521,8 +517,8 @@ export function RecycleBinPanel({
                     <span className="font-mono text-slate-700 dark:text-slate-200">
                       {formatInvoiceReference(rec.invoiceReference)}
                     </span>
-                    {rec.restoredAt
-                      ? ` • Restored ${formatAuditTimestamp(rec.restoredAt)}`
+                    {rec.deletedAt
+                      ? ` • Deleted ${formatAuditTimestamp(rec.deletedAt)}`
                       : ""}
                   </p>
                 </div>

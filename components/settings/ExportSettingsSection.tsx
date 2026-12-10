@@ -40,7 +40,7 @@ function readAsDataUrl(blob: Blob): Promise<string> {
 async function collectAttachmentImages(
   state: LedgerBootstrapState
 ): Promise<Record<string, string>> {
-  const attachments = state.verifiedRecords.flatMap(
+  const attachments = state.records.flatMap(
     (record) => record.attachments ?? []
   );
   const unique = [...new Map(attachments.map((attachment) => [attachment.id, attachment])).values()];
@@ -70,21 +70,17 @@ async function collectAttachmentImages(
 }
 
 export function ExportSettingsSection() {
-  const { verifiedRecords, auditEventsNewestFirst, settings } = useLedger();
+  const { records, auditEventsNewestFirst, settings } = useLedger();
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [exportMessage, setExportMessage] = useState("");
   const [exportError, setExportError] = useState("");
 
   const stateForExport: LedgerBootstrapState = {
-    verifiedRecords: [...verifiedRecords],
-    stagedRecords: [],
-    recalculationPending: false,
-    pendingFromDate: null,
-    pendingEditedIds: [],
+    records: [...records],
     auditEvents: [...auditEventsNewestFirst],
     settings,
   };
-  const transactionCount = verifiedRecords.filter(
+  const transactionCount = records.filter(
     (record) => !record.deletedAt
   ).length;
 

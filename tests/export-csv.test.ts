@@ -11,7 +11,7 @@ import type { LedgerBootstrapState } from "@/lib/ledger-repository";
 
 function makeState(): LedgerBootstrapState {
   return {
-    verifiedRecords: [
+    records: [
       {
         id: "tx-payment",
         sequence: 1,
@@ -62,21 +62,7 @@ function makeState(): LedgerBootstrapState {
         paidPaise: 250_000,
         billedPaise: 125_000,
       },
-      {
-        id: "tx-excluded",
-        sequence: 4,
-        date: "2026-12-04",
-        createdAt: "2026-12-04T13:00:00.000Z",
-        description: "Reference only",
-        paidPaise: 0,
-        billedPaise: 500_000,
-        inclusionStatus: "excluded_reference",
-      },
     ],
-    stagedRecords: [],
-    recalculationPending: false,
-    pendingFromDate: null,
-    pendingEditedIds: [],
     auditEvents: [
       {
         id: "audit-1",
@@ -123,14 +109,12 @@ describe("CSV export builders", () => {
       "Combined",
       "Billing",
       "Payment",
-      "Billing",
     ]);
     expect(csv).toContain("North Star Supplies,SUP-44,Market Street Store");
     expect(csv).toContain(
       '2026Dec02,North Star Supplies,SUP-44,Market Street Store,"INV-101, INV-102",—,Billing,₹0.00,"₹12,000.00","-₹2,000.00",Payable to Supplier,Included,—'
     );
     expect(csv).toContain('"₹10,000.00",Supplier Credit,Included');
-    expect(csv).toContain("Excluded,—");
     expect(csv).toContain("invoice, signed.png (invoice attachment)");
     expect(csv).toContain('second ""copy"".jpg (invoice attachment)');
     expect(csv).toContain("Long note with a comma, quotes");
@@ -142,7 +126,7 @@ describe("CSV export builders", () => {
 
   it("shows a zero resulting balance as settled", () => {
     const state = makeState();
-    state.verifiedRecords.push({
+    state.records.push({
       id: "tx-settled",
       sequence: 5,
       date: "2026-12-05",

@@ -31,7 +31,7 @@ import type { LedgerBootstrapState } from "@/lib/ledger-repository";
 
 export function DataBackupsSection() {
   const {
-    verifiedRecords,
+    records,
     auditEventsNewestFirst,
     replaceBootstrapState,
   } = useLedger();
@@ -317,7 +317,7 @@ export function DataBackupsSection() {
             <div className="rounded-md border border-token bg-surface-subtle p-3 text-xs">
               <p className="font-medium text-ink-subtle">Stored Records</p>
               <p className="mt-1 font-semibold tabular-nums text-ink">
-                {verifiedRecords.length} transactions •{" "}
+                {records.length} transactions •{" "}
                 {auditEventsNewestFirst.length} audit events
               </p>
             </div>

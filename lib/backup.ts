@@ -37,8 +37,6 @@ export interface BackupSummaryItem {
 
 const REQUIRED_TABLES = [
   "transactions",
-  "staged_transactions",
-  "recalculation_state",
   "attachments",
   "audit_events",
   "app_settings",

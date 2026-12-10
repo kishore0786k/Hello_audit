@@ -14,19 +14,17 @@ import {
 import type { LedgerSummary } from "@/types/ledger";
 
 interface TransactionsSummaryProps {
-  verifiedSummary: LedgerSummary;
-  recalculationPending: boolean;
+  summary: LedgerSummary;
   deletedCount: number;
 }
 
 export function TransactionsSummary({
-  verifiedSummary,
-  recalculationPending,
+  summary,
   deletedCount,
 }: TransactionsSummaryProps) {
-  const statusLabel = getBalanceStatusLabel(verifiedSummary.outstandingStatus);
+  const statusLabel = getBalanceStatusLabel(summary.outstandingStatus);
   const interpretation = getBalanceInterpretationText(
-    verifiedSummary.outstandingPayablePaise
+    summary.outstandingPayablePaise
   );
 
   return (
@@ -36,60 +34,40 @@ export function TransactionsSummary({
     >
       <SummaryCard
         prominent
-        label={
-          recalculationPending
-            ? "Last Verified Balance"
-            : "Supplier Credit Balance"
-        }
-        value={formatINR(verifiedSummary.outstandingPayablePaise)}
-        description={
-          recalculationPending
-            ? "Frozen at last verified snapshot until recalculation"
-            : interpretation
-        }
+        label="Supplier Credit Balance"
+        value={formatINR(summary.outstandingPayablePaise)}
+        description={interpretation}
         badge={
-          recalculationPending ? (
-            <StatusBadge tone="pending">Balance Pending</StatusBadge>
-          ) : (
-            <StatusBadge tone={verifiedSummary.outstandingStatus}>
-              {statusLabel}
-            </StatusBadge>
-          )
+          <StatusBadge tone={summary.outstandingStatus}>
+            {statusLabel}
+          </StatusBadge>
         }
         icon={<Wallet className="h-4 w-4" />}
       />
 
       <SummaryCard
         tone="sapphire"
-        label={recalculationPending ? "Verified Billed" : "Total Billed"}
-        value={formatINR(verifiedSummary.totalBilledPaise)}
-        description={
-          recalculationPending
-            ? "Last verified billed total"
-            : "Active supplier billing"
-        }
+        label="Total Billed"
+        value={formatINR(summary.totalBilledPaise)}
+        description="Active supplier billing"
         icon={<ArrowUpRight className="h-4 w-4" />}
       />
 
       <SummaryCard
         tone="emerald"
-        label={recalculationPending ? "Verified Paid" : "Total Paid"}
-        value={formatINR(verifiedSummary.totalPaidPaise)}
-        description={
-          recalculationPending
-            ? "Last verified paid total"
-            : "Active payments to supplier"
-        }
+        label="Total Paid"
+        value={formatINR(summary.totalPaidPaise)}
+        description="Active payments to supplier"
         icon={<ArrowDownLeft className="h-4 w-4" />}
       />
 
       <SummaryCard
         tone="teal"
         label="Active Transactions"
-        value={String(verifiedSummary.transactionCount)}
+        value={String(summary.transactionCount)}
         description={
           deletedCount > 0
-            ? `${deletedCount} soft-deleted in mock state`
+            ? `${deletedCount} in Recycle Bin`
             : "Active entries in register"
         }
         icon={<ListChecks className="h-4 w-4" />}

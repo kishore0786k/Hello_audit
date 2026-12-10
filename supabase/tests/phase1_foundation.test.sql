@@ -827,23 +827,20 @@ select throws_ok(
   'audit events reject TRUNCATE'
 );
 
+update public.ledger_transactions
+set description = 'Committed edit'
+where id = 'test-tx-a-1' and version = 1;
 select is(
-  (with updated as (
-    update public.ledger_transactions
-    set description = 'Committed edit'
-    where id = 'test-tx-a-1' and version = 1
-    returning version
-  ) select max(version) from updated),
+  (select version from public.ledger_transactions where id = 'test-tx-a-1'),
   2::bigint,
   'compare-and-swap update advances the transaction version'
 );
+update public.ledger_transactions
+set description = 'Stale edit'
+where id = 'test-tx-a-1' and version = 1;
 select is(
-  (with stale as (
-    update public.ledger_transactions
-    set description = 'Stale edit'
-    where id = 'test-tx-a-1' and version = 1
-    returning 1
-  ) select count(*)::integer from stale),
+  (select count(*)::integer from public.ledger_transactions
+   where id = 'test-tx-a-1' and description = 'Stale edit'),
   0,
   'a stale expected version changes no row'
 );

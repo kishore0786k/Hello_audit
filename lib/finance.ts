@@ -142,10 +142,7 @@ export function recalculateLedger(
   summary: LedgerSummary;
 } {
   const chronological = records
-    .filter(
-      (record) =>
-        !record.deletedAt && record.inclusionStatus !== "excluded_reference"
-    )
+    .filter((record) => !record.deletedAt)
     .sort(compareTransactionsChronological);
 
   let runningOutstanding = initialOutstandingPaise;
@@ -183,62 +180,6 @@ export function recalculateLedger(
       transactionCount: computed.length,
     },
   };
-}
-
-/**
- * Determines whether modifying a transaction's date or monetary amounts impacts
- * subsequent active transactions and therefore requires historical recalculation.
- */
-export function doesEditAffectSubsequentBalances(
-  records: readonly TransactionRecordInput[],
-  original: TransactionRecordInput,
-  updated: { date: string; billedPaise: number; paidPaise: number }
-): boolean {
-  const balanceFieldsChanged =
-    original.date !== updated.date ||
-    original.billedPaise !== updated.billedPaise ||
-    original.paidPaise !== updated.paidPaise;
-
-  if (!balanceFieldsChanged) return false;
-
-  const otherActive = records.filter(
-    (record) =>
-      !record.deletedAt &&
-      record.inclusionStatus !== "excluded_reference" &&
-      record.id !== original.id
-  );
-
-  const updatedCandidate = {
-    date: updated.date,
-    createdAt: original.createdAt,
-    sequence: original.sequence,
-  };
-
-  return otherActive.some(
-    (other) =>
-      compareTransactionsChronological(other, original) > 0 ||
-      compareTransactionsChronological(other, updatedCandidate) > 0
-  );
-}
-
-/**
- * Determines whether restoring a deleted transaction into the active balance
- * precedes any existing active ledger entry and thus requires historical recalculation.
- */
-export function doesRestoringAffectSubsequentBalances(
-  records: readonly TransactionRecordInput[],
-  restoredRecord: TransactionRecordInput
-): boolean {
-  const activeRecords = records.filter(
-    (record) =>
-      !record.deletedAt &&
-      record.inclusionStatus !== "excluded_reference" &&
-      record.id !== restoredRecord.id
-  );
-
-  return activeRecords.some(
-    (active) => compareTransactionsChronological(active, restoredRecord) > 0
-  );
 }
 
 export function filterTransactions(
@@ -292,9 +233,6 @@ export function validateTransactionEntryInput(input: {
   description: string;
   paidAmountRaw: string;
   billedAmountRaw: string;
-  balanceLocked?: boolean;
-  lockedPaidPaise?: number;
-  lockedBilledPaise?: number;
 }): {
   errors: TransactionValidationErrors;
   paidPaise: number | null;
@@ -304,17 +242,8 @@ export function validateTransactionEntryInput(input: {
   const errors: TransactionValidationErrors = {};
   const trimmedDescription = input.description.trim();
 
-  if (!input.balanceLocked && !isValidISODate(input.date)) {
+  if (!isValidISODate(input.date)) {
     errors.date = "Select a valid transaction date.";
-  }
-
-  if (input.balanceLocked) {
-    return {
-      errors,
-      paidPaise: input.lockedPaidPaise ?? 0,
-      billedPaise: input.lockedBilledPaise ?? 0,
-      trimmedDescription,
-    };
   }
 
   const paidPaise = parseAmountInputToPaise(input.paidAmountRaw);

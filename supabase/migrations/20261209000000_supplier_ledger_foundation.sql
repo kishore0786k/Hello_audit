@@ -349,7 +349,7 @@ set name = excluded.name,
     file_size_limit = excluded.file_size_limit,
     allowed_mime_types = excluded.allowed_mime_types;
 
-alter table storage.objects enable row level security;
+-- Supabase owns storage.objects and enables its RLS. Do not alter this managed table.
 
 create policy supplier_ledger_invoice_owner_select on storage.objects
   for select to authenticated

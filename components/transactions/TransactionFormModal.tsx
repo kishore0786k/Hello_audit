@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { AlertTriangle, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 import { InvoiceAttachmentField } from "@/components/attachments/InvoiceAttachmentField";
 import { Button } from "@/components/ui/Button";
 import { FormField } from "@/components/ui/FormField";
@@ -9,7 +9,6 @@ import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import {
-  doesEditAffectSubsequentBalances,
   formatINR,
   getBalanceInterpretationText,
   getBalanceStatus,
@@ -31,7 +30,6 @@ interface TransactionFormModalProps {
   mode: "add" | "edit";
   initialTransaction?: LedgerTransaction | null;
   activeRecords: readonly TransactionRecordInput[];
-  recalculationPending: boolean;
   onClose: () => void;
   onSave: (payload: {
     date: string;
@@ -40,7 +38,6 @@ interface TransactionFormModalProps {
     billedPaise: number;
     paidPaise: number;
     attachments: InvoiceAttachment[];
-    requiresRecalculation: boolean;
   }) => void;
 }
 
@@ -56,12 +53,10 @@ export function TransactionFormModal({
   mode,
   initialTransaction,
   activeRecords,
-  recalculationPending,
   onClose,
   onSave,
 }: TransactionFormModalProps) {
   const isEdit = mode === "edit" && Boolean(initialTransaction);
-  const isBalanceLocked = isEdit && recalculationPending;
 
   const [date, setDate] = useState<string>(
     initialTransaction?.date ?? getTodayISODate()
@@ -85,32 +80,14 @@ export function TransactionFormModal({
   );
   const [errors, setErrors] = useState<TransactionValidationErrors>({});
 
-  const parsedPaid = isBalanceLocked
-    ? (initialTransaction?.paidPaise ?? 0)
-    : parseAmountInputToPaise(paidAmount);
+  const parsedPaid = parseAmountInputToPaise(paidAmount);
 
-  const parsedBilled = isBalanceLocked
-    ? (initialTransaction?.billedPaise ?? 0)
-    : parseAmountInputToPaise(billedAmount);
+  const parsedBilled = parseAmountInputToPaise(billedAmount);
 
   const hasValidPreviewAmounts = parsedPaid !== null && parsedBilled !== null;
 
-  const isHistoricalImpact =
-    isEdit &&
-    !isBalanceLocked &&
-    initialTransaction !== null &&
-    initialTransaction !== undefined &&
-    hasValidPreviewAmounts &&
-    isValidISODate(date) &&
-    doesEditAffectSubsequentBalances(activeRecords, initialTransaction, {
-      date,
-      billedPaise: parsedBilled,
-      paidPaise: parsedPaid,
-    });
-
-  const previewSummary =
-    hasValidPreviewAmounts && !isBalanceLocked
-      ? (() => {
+  const previewSummary = hasValidPreviewAmounts
+    ? (() => {
           const validDate = isValidISODate(date) ? date : getTodayISODate();
           const draftRecords =
             isEdit && initialTransaction
@@ -166,9 +143,6 @@ export function TransactionFormModal({
       description,
       paidAmountRaw: paidAmount,
       billedAmountRaw: billedAmount,
-      balanceLocked: isBalanceLocked,
-      lockedPaidPaise: initialTransaction?.paidPaise,
-      lockedBilledPaise: initialTransaction?.billedPaise,
     });
 
     if (Object.keys(nextErrors).length > 0) {
@@ -176,29 +150,13 @@ export function TransactionFormModal({
       return;
     }
 
-    const finalDate =
-      isEdit && isBalanceLocked && initialTransaction
-        ? initialTransaction.date
-        : date;
-
-    const requiresRecalculation =
-      isEdit &&
-      !isBalanceLocked &&
-      Boolean(initialTransaction) &&
-      doesEditAffectSubsequentBalances(activeRecords, initialTransaction!, {
-        date: finalDate,
-        billedPaise: finalBilledPaise ?? 0,
-        paidPaise: finalPaidPaise ?? 0,
-      });
-
     onSave({
-      date: finalDate,
+      date,
       description: trimmedDescription,
       invoiceReference: invoiceReference.trim() || undefined,
       billedPaise: finalBilledPaise ?? 0,
       paidPaise: finalPaidPaise ?? 0,
       attachments,
-      requiresRecalculation,
     });
   }
 
@@ -236,37 +194,17 @@ export function TransactionFormModal({
       maxWidthClass="max-w-xl"
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        {isBalanceLocked ? (
-          <div className="flex items-start gap-2.5 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/50 dark:text-amber-200">
-            <Lock
-              className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400"
-              aria-hidden="true"
-            />
-            <div>
-              <p className="font-semibold">
-                Balance recalculation is currently pending
-              </p>
-              <p className="mt-0.5 text-amber-800 dark:text-amber-200/90">
-                Only description and invoice reference edits are permitted until
-                pending balances are recalculated and confirmed.
-              </p>
-            </div>
-          </div>
-        ) : null}
-
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
           <FormField
             id="modal-tx-date"
             label="Transaction date"
             required
-            hint={isBalanceLocked ? "Locked while pending" : undefined}
             error={errors.date}
           >
             <Input
               id="modal-tx-date"
               type="date"
               value={date}
-              disabled={isBalanceLocked}
               hasError={Boolean(errors.date)}
               onChange={(e) => {
                 setDate(e.target.value);
@@ -317,7 +255,7 @@ export function TransactionFormModal({
           <FormField
             id="modal-tx-paid"
             label="Paid amount"
-            hint={isBalanceLocked ? "Locked while pending" : "INR"}
+            hint="INR"
             error={errors.paidAmount}
           >
             <Input
@@ -326,7 +264,6 @@ export function TransactionFormModal({
               inputMode="decimal"
               prefixText="₹"
               value={paidAmount}
-              disabled={isBalanceLocked}
               hasError={Boolean(errors.paidAmount)}
               className="tabular-nums"
               onFocus={(e) => {
@@ -349,7 +286,7 @@ export function TransactionFormModal({
           <FormField
             id="modal-tx-billed"
             label="Billed amount"
-            hint={isBalanceLocked ? "Locked while pending" : "INR"}
+            hint="INR"
             error={errors.billedAmount}
           >
             <Input
@@ -358,7 +295,6 @@ export function TransactionFormModal({
               inputMode="decimal"
               prefixText="₹"
               value={billedAmount}
-              disabled={isBalanceLocked}
               hasError={Boolean(errors.billedAmount)}
               className="tabular-nums"
               onFocus={(e) => {
@@ -398,11 +334,10 @@ export function TransactionFormModal({
         />
 
         {/* Live Calculated Preview (Read-only) */}
-        {!isBalanceLocked ? (
-          <div
-            aria-live="polite"
-            className="rounded-md border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-700 dark:bg-slate-900/60"
-          >
+        <div
+          aria-live="polite"
+          className="rounded-md border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-700 dark:bg-slate-900/60"
+        >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
                 <Lock
@@ -451,39 +386,13 @@ export function TransactionFormModal({
               Read-only calculation — manual editing disabled.
             </p>
           </div>
-        ) : null}
-
-        {/* Historical Recalculation Warning */}
-        {isHistoricalImpact ? (
-          <div className="flex items-start gap-2.5 rounded-md border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/50 dark:text-amber-200">
-            <AlertTriangle
-              className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400"
-              aria-hidden="true"
-            />
-            <div>
-              <p className="font-semibold">
-                Historical balance recalculation required
-              </p>
-              <p className="mt-0.5 leading-relaxed text-amber-800 dark:text-amber-200/90">
-                Changing the date or monetary amount of this entry affects
-                subsequent ledger rows. Saving will place the ledger into{" "}
-                <span className="font-semibold">Balance Pending</span> until you
-                confirm recalculation.
-              </p>
-            </div>
-          </div>
-        ) : null}
 
         <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end dark:border-slate-700">
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" disabled={isEdit && !hasEditChanges}>
-            {isEdit
-              ? isHistoricalImpact
-                ? "Save & Mark Balance Pending"
-                : "Save Changes"
-              : "Add Transaction"}
+            {isEdit ? "Save Changes" : "Add Transaction"}
           </Button>
         </div>
       </form>

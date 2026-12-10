@@ -32,7 +32,6 @@ import type {
 
 interface QuickTransactionFormProps {
   existingTransactions: readonly TransactionRecordInput[];
-  recalculationPending?: boolean;
   onAddTransaction: (entry: {
     date: string;
     description: string;
@@ -45,7 +44,6 @@ interface QuickTransactionFormProps {
 
 export function QuickTransactionForm({
   existingTransactions,
-  recalculationPending = false,
   onAddTransaction,
 }: QuickTransactionFormProps) {
   const [date, setDate] = useState<string>(() => getTodayISODate());
@@ -231,7 +229,6 @@ export function QuickTransactionForm({
                   attachments={attachments}
                   transactionDescription={description.trim() || "New entry"}
                   invoiceReference={invoiceReference.trim() || undefined}
-                  disabled={recalculationPending}
                   onChange={setAttachments}
                 />
               </fieldset>
@@ -391,19 +388,8 @@ export function QuickTransactionForm({
                 </div>
               ) : null}
 
-              <Button
-                type="submit"
-                disabled={recalculationPending}
-                title={
-                  recalculationPending
-                    ? "Confirm pending balance recalculation on Transactions or History first"
-                    : undefined
-                }
-                className="h-10 w-full"
-              >
-                {recalculationPending
-                  ? "Blocked (Balance Pending)"
-                  : "Add Entry to Preview"}
+              <Button type="submit" className="h-10 w-full">
+                Add Entry to Ledger
               </Button>
             </div>
           </div>

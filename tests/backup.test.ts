@@ -85,8 +85,8 @@ describe("Local SQLite backup and restore", () => {
       theme: "dark",
     });
 
-    // Stage a historical edit so recalculationPending = true is also backed up
-    const firstTxId = afterFirst.verifiedRecords[0]!.id;
+    // Edit an earlier transaction directly and verify immediate recalculation
+    const firstTxId = afterFirst.records[0]!.id;
     updateTransactionRepo(firstTxId, {
       date: "2026-12-01",
       description: "Advance payment",
@@ -94,7 +94,6 @@ describe("Local SQLite backup and restore", () => {
       paidPaise: 1_200_000,
       billedPaise: 0,
       attachments: [pendingAttachment],
-      requiresRecalculation: true,
     });
 
     // 2. Create backup and validate it
@@ -120,18 +119,16 @@ describe("Local SQLite backup and restore", () => {
     );
 
     // Confirm target DB starts empty before restore
-    expect(getLedgerBootstrapState().verifiedRecords).toHaveLength(0);
+    expect(getLedgerBootstrapState().records).toHaveLength(0);
 
     const restoreResult = await restoreLocalBackup(backup.backupId);
     expect(restoreResult.restoredBackupId).toBe(backup.backupId);
     expect(fs.existsSync(path.join(restoreResult.recoveryBackupPath, "ledger.db"))).toBe(true);
 
-    // 4. Verify all restored transactions, balances, staged state, audit history, settings, and attachments
+    // 4. Verify all restored transactions, balances, audit history, settings, and attachments
     const restored = getLedgerBootstrapState();
-    expect(restored.verifiedRecords).toHaveLength(2);
-    expect(recalculateLedger(restored.verifiedRecords).summary.outstandingPayablePaise).toBe(700_000);
-    expect(restored.recalculationPending).toBe(true);
-    expect(recalculateLedger(restored.stagedRecords).summary.outstandingPayablePaise).toBe(900_000);
+    expect(restored.records).toHaveLength(2);
+    expect(recalculateLedger(restored.records).summary.outstandingPayablePaise).toBe(900_000);
     expect(restored.settings.general.dateFormat).toBe("YYYY-MM-DD");
     expect(restored.settings.appearance.theme).toBe("dark");
     expect(restored.auditEvents.length).toBeGreaterThanOrEqual(4);
@@ -176,8 +173,8 @@ describe("Local SQLite backup and restore", () => {
 
     // Live DB remains untouched
     const live = getLedgerBootstrapState();
-    expect(live.verifiedRecords).toHaveLength(1);
-    expect(live.verifiedRecords[0]?.description).toBe("Live entry must survive");
+    expect(live.records).toHaveLength(1);
+    expect(live.records[0]?.description).toBe("Live entry must survive");
   });
 
   it("rolls back to pre-restore recovery copy if an incomplete attachment fails mid-restore", async () => {
@@ -216,8 +213,8 @@ describe("Local SQLite backup and restore", () => {
 
     // Verify original live state is intact
     const live = getLedgerBootstrapState();
-    expect(live.verifiedRecords).toHaveLength(1);
-    expect(live.verifiedRecords[0]?.description).toBe("Original live entry");
+    expect(live.records).toHaveLength(1);
+    expect(live.records[0]?.description).toBe("Original live entry");
   });
 
   it("exports a backup as ZIP and restores it into a clean DB, rejecting corrupted ZIPs", async () => {
@@ -252,17 +249,16 @@ describe("Local SQLite backup and restore", () => {
     // Switch to clean target DB and restore from ZIP
     closeDb();
     process.env.SUPPLIER_LEDGER_DB_PATH = cleanTargetDbPath;
-    expect(getLedgerBootstrapState().verifiedRecords).toHaveLength(0);
+    expect(getLedgerBootstrapState().records).toHaveLength(0);
 
     const restored = await restoreLocalBackupFromZipBuffer(exported.buffer);
     expect(restored.restoredBackupId).toBe(exported.backupId);
 
     const targetState = getLedgerBootstrapState();
-    expect(targetState.verifiedRecords).toHaveLength(1);
-    expect(targetState.verifiedRecords[0]?.description).toBe("ZIP payment");
+    expect(targetState.records).toHaveLength(1);
+    expect(targetState.records[0]?.description).toBe("ZIP payment");
     expect(
-      recalculateLedger(targetState.verifiedRecords).summary
-        .outstandingPayablePaise
+      recalculateLedger(targetState.records).summary.outstandingPayablePaise
     ).toBe(800_000);
     const restoredAtt = getAttachmentRecordById(attId);
     expect(fs.readFileSync(restoredAtt!.storage_path)).toEqual(attBytes);
@@ -271,6 +267,6 @@ describe("Local SQLite backup and restore", () => {
     await expect(
       restoreLocalBackupFromZipBuffer(Buffer.from("not-a-zip"))
     ).rejects.toThrow(/invalid or corrupted zip/i);
-    expect(getLedgerBootstrapState().verifiedRecords).toHaveLength(1);
+    expect(getLedgerBootstrapState().records).toHaveLength(1);
   });
 });

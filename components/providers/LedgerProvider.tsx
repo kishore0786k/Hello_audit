@@ -18,12 +18,7 @@ import {
   buildTransactionFieldChanges,
   sortAuditEventsNewestFirst,
 } from "@/lib/audit";
-import {
-  compareTransactionsChronological,
-  doesRestoringAffectSubsequentBalances,
-  formatINR,
-  recalculateLedger,
-} from "@/lib/finance";
+import { recalculateLedger } from "@/lib/finance";
 import type { LedgerBootstrapState } from "@/lib/ledger-repository";
 import type { AuditEvent } from "@/types/audit";
 import type {
@@ -40,26 +35,14 @@ import type {
   ThemeOption,
 } from "@/types/settings";
 
-export type RestoreMode = "include_in_balance" | "reference_only";
-
 interface LedgerContextValue {
-  verifiedRecords: readonly TransactionRecordInput[];
-  stagedRecords: readonly TransactionRecordInput[];
-  verifiedLedger: {
-    transactionsNewestFirst: LedgerTransaction[];
-    summary: LedgerSummary;
-  };
-  stagedLedger: {
+  records: readonly TransactionRecordInput[];
+  ledger: {
     transactionsNewestFirst: LedgerTransaction[];
     summary: LedgerSummary;
   };
   activeRecords: TransactionRecordInput[];
   deletedRecords: TransactionRecordInput[];
-  referenceOnlyRecords: TransactionRecordInput[];
-  recalculationPending: boolean;
-  pendingFromDate: string | null;
-  pendingEditedIdSet: Set<string>;
-  pendingAffectedIds: Set<string>;
   auditEventsNewestFirst: AuditEvent[];
   settings: AppSettings;
   updateDateFormat: (dateFormat: DateFormatOption) => void;
@@ -85,19 +68,10 @@ interface LedgerContextValue {
       billedPaise: number;
       paidPaise: number;
       attachments?: InvoiceAttachment[];
-      requiresRecalculation: boolean;
     }
-  ) => "pending" | "verified" | "metadata_while_pending";
-  softDeleteTransaction: (
-    id: string,
-    lastVerifiedResultingPaise?: number | null
   ) => void;
-  restoreTransaction: (
-    id: string,
-    mode: RestoreMode
-  ) => "included_verified" | "included_pending" | "reference_only" | "blocked";
-  confirmRecalculation: () => void;
-  discardPendingChanges: () => void;
+  softDeleteTransaction: (id: string) => void;
+  restoreTransaction: (id: string) => void;
   isSyncing: boolean;
   syncError: string | null;
   clearSyncError: () => void;
@@ -114,20 +88,8 @@ export function LedgerProvider({
   initialState?: LedgerBootstrapState;
 }) {
   const persistToServer = Boolean(initialState);
-  const [verifiedRecords, setVerifiedRecords] = useState<
-    TransactionRecordInput[]
-  >(() => initialState?.verifiedRecords ?? [...MOCK_TRANSACTIONS]);
-  const [stagedRecords, setStagedRecords] = useState<TransactionRecordInput[]>(
-    () => initialState?.stagedRecords ?? [...MOCK_TRANSACTIONS]
-  );
-  const [recalculationPending, setRecalculationPending] = useState(
-    () => initialState?.recalculationPending ?? false
-  );
-  const [pendingFromDate, setPendingFromDate] = useState<string | null>(
-    () => initialState?.pendingFromDate ?? null
-  );
-  const [pendingEditedIds, setPendingEditedIds] = useState<string[]>(
-    () => initialState?.pendingEditedIds ?? []
+  const [records, setRecords] = useState<TransactionRecordInput[]>(
+    () => initialState?.records ?? [...MOCK_TRANSACTIONS]
   );
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>(
     () => initialState?.auditEvents ?? [...MOCK_AUDIT_EVENTS]
@@ -148,20 +110,16 @@ export function LedgerProvider({
     setSyncError(null);
   }
 
+  function applyBootstrapState(next: LedgerBootstrapState) {
+    setRecords(next.records);
+    setAuditEvents(next.auditEvents);
+    setSettings(next.settings);
+  }
+
   function replaceBootstrapState(next: LedgerBootstrapState) {
     confirmedStateRef.current = next;
     applyBootstrapState(next);
     setSyncError(null);
-  }
-
-  function applyBootstrapState(next: LedgerBootstrapState) {
-    setVerifiedRecords(next.verifiedRecords);
-    setStagedRecords(next.stagedRecords);
-    setRecalculationPending(next.recalculationPending);
-    setPendingFromDate(next.pendingFromDate);
-    setPendingEditedIds(next.pendingEditedIds);
-    setAuditEvents(next.auditEvents);
-    setSettings(next.settings);
   }
 
   function enqueuePersistence(
@@ -253,64 +211,22 @@ export function LedgerProvider({
     );
   }, [settings.appearance.theme]);
 
-  const verifiedLedger = useMemo(
-    () => recalculateLedger(verifiedRecords),
-    [verifiedRecords]
-  );
-
-  const stagedLedger = useMemo(
-    () => recalculateLedger(stagedRecords),
-    [stagedRecords]
-  );
+  const ledger = useMemo(() => recalculateLedger(records), [records]);
 
   const activeRecords = useMemo(
-    () =>
-      stagedRecords.filter(
-        (rec) => !rec.deletedAt && rec.inclusionStatus !== "excluded_reference"
-      ),
-    [stagedRecords]
+    () => records.filter((rec) => !rec.deletedAt),
+    [records]
   );
 
   const deletedRecords = useMemo(
     () =>
-      stagedRecords
+      records
         .filter((rec) => Boolean(rec.deletedAt))
         .sort((a, b) =>
           (b.deletedAt ?? "").localeCompare(a.deletedAt ?? "")
         ),
-    [stagedRecords]
+    [records]
   );
-
-  const referenceOnlyRecords = useMemo(
-    () =>
-      stagedRecords
-        .filter(
-          (rec) =>
-            !rec.deletedAt && rec.inclusionStatus === "excluded_reference"
-        )
-        .sort((a, b) => b.date.localeCompare(a.date)),
-    [stagedRecords]
-  );
-
-  const pendingEditedIdSet = useMemo(
-    () => new Set(pendingEditedIds),
-    [pendingEditedIds]
-  );
-
-  const pendingAffectedIds = useMemo(() => {
-    if (!recalculationPending || !pendingFromDate) {
-      return new Set<string>();
-    }
-    return new Set(
-      stagedLedger.transactionsNewestFirst
-        .filter((tx) => tx.date >= pendingFromDate)
-        .map((tx) => tx.id)
-    );
-  }, [
-    recalculationPending,
-    pendingFromDate,
-    stagedLedger.transactionsNewestFirst,
-  ]);
 
   const auditEventsNewestFirst = useMemo(
     () => sortAuditEventsNewestFirst(auditEvents),
@@ -318,21 +234,56 @@ export function LedgerProvider({
   );
 
   function appendAuditEvents(newEvents: Omit<AuditEvent, "id" | "sequence">[]) {
+    if (newEvents.length === 0) return;
     setAuditEvents((prev) => {
-      let nextSeq =
-        prev.reduce((max, item) => Math.max(max, item.sequence), 0) + 1;
-
-      const created = newEvents.map((ev) => {
-        const seq = nextSeq++;
+      let nextSeq = prev.reduce((max, ev) => Math.max(max, ev.sequence), 0);
+      const materialized: AuditEvent[] = newEvents.map((ev) => {
+        nextSeq += 1;
         return {
           ...ev,
-          id: `audit-${seq}`,
-          sequence: seq,
+          id: `audit-${nextSeq}`,
+          sequence: nextSeq,
         };
       });
-
-      return [...prev, ...created];
+      return [...materialized, ...prev];
     });
+  }
+
+  function trackAttachments(attachments?: InvoiceAttachment[]) {
+    if (!attachments) return;
+    for (const att of attachments) {
+      if (att.previewUrl.startsWith("blob:")) {
+        trackedObjectUrlsRef.current.add(att.previewUrl);
+      }
+    }
+  }
+
+  function updateDateFormat(dateFormat: DateFormatOption) {
+    setSettings((prev) => ({
+      ...prev,
+      general: { ...prev.general, dateFormat },
+    }));
+    syncSettingsMutation({ dateFormat });
+  }
+
+  function updateTheme(theme: ThemeOption) {
+    setSettings((prev) => ({
+      ...prev,
+      appearance: { ...prev.appearance, theme },
+    }));
+    syncSettingsMutation({ theme });
+  }
+
+  function updateSupplierAndBusiness(
+    supplier: SupplierSettings,
+    business: BusinessSettings
+  ) {
+    setSettings((prev) => ({
+      ...prev,
+      supplier: { ...supplier },
+      business: { ...business },
+    }));
+    syncSettingsMutation({ supplier, business });
   }
 
   function addTransaction(entry: {
@@ -343,68 +294,69 @@ export function LedgerProvider({
     paidPaise: number;
     attachments?: InvoiceAttachment[];
   }) {
-    if (recalculationPending) return;
-    if (persistToServer && inFlightCountRef.current > 0) return;
-
-    const now = new Date().toISOString();
     const nextSequence =
-      stagedRecords.reduce((max, item) => Math.max(max, item.sequence), 0) + 1;
-
-    const txId = `local-tx-${nextSequence}`;
-    const normalizedAttachments = (entry.attachments ?? []).map((att) => {
-      trackedObjectUrlsRef.current.add(att.previewUrl);
-      return { ...att, transactionId: txId };
-    });
+      records.reduce((max, rec) => Math.max(max, rec.sequence), 0) + 1;
+    const id = `tx-${Date.now()}-${nextSequence}`;
+    const nowIso = new Date().toISOString();
+    const attachments = (entry.attachments ?? []).map((att) => ({
+      ...att,
+      transactionId: id,
+    }));
+    trackAttachments(attachments);
 
     const newRecord: TransactionRecordInput = {
-      id: txId,
+      id,
       sequence: nextSequence,
       date: entry.date,
-      createdAt: now,
-      description: entry.description,
-      invoiceReference: entry.invoiceReference,
+      createdAt: nowIso,
+      description: entry.description.trim(),
+      invoiceReference: entry.invoiceReference?.trim() || undefined,
       billedPaise: entry.billedPaise,
       paidPaise: entry.paidPaise,
-      attachments: normalizedAttachments,
-      inclusionStatus: "included",
-      isMock: false,
+      attachments,
+      deletedAt: null,
     };
 
-    const nextRecords = [...stagedRecords, newRecord];
-    setStagedRecords(nextRecords);
-    setVerifiedRecords(nextRecords);
+    setRecords((prev) => [...prev, newRecord]);
 
-    const parts: string[] = [];
-    if (entry.billedPaise > 0) parts.push(`Billed ${formatINR(entry.billedPaise)}`);
-    if (entry.paidPaise > 0) parts.push(`Paid ${formatINR(entry.paidPaise)}`);
-
-    const eventsToAppend: Omit<AuditEvent, "id" | "sequence">[] = [
+    const events: Omit<AuditEvent, "id" | "sequence">[] = [
       {
-        transactionId: newRecord.id,
+        transactionId: id,
         eventType: "transaction_created",
-        timestamp: now,
+        timestamp: nowIso,
         transactionDescription: newRecord.description,
         invoiceReference: newRecord.invoiceReference,
         changes: [],
-        summaryNote: parts.join(" • "),
-        isSample: false,
+        summaryNote: "New transaction added to ledger.",
       },
-      ...normalizedAttachments.map((att) => ({
-        transactionId: newRecord.id,
-        eventType: "invoice_attachment_added" as const,
-        timestamp: now,
+    ];
+
+    for (const att of attachments) {
+      events.push({
+        transactionId: id,
+        eventType: "invoice_attachment_added",
+        timestamp: nowIso,
         transactionDescription: newRecord.description,
         invoiceReference: newRecord.invoiceReference,
         attachmentId: att.id,
         attachmentFilename: att.filename,
         changes: [],
-        summaryNote: `Attached invoice image "${att.filename}".`,
-        isSample: false,
-      })),
-    ];
+        summaryNote: `Attached invoice file "${att.filename}".`,
+      });
+    }
 
-    appendAuditEvents(eventsToAppend);
-    syncLedgerMutation({ action: "add", entry });
+    appendAuditEvents(events);
+    syncLedgerMutation({
+      action: "add",
+      entry: {
+        date: entry.date,
+        description: entry.description,
+        invoiceReference: entry.invoiceReference,
+        billedPaise: entry.billedPaise,
+        paidPaise: entry.paidPaise,
+        attachments,
+      },
+    });
   }
 
   function updateTransaction(
@@ -416,367 +368,167 @@ export function LedgerProvider({
       billedPaise: number;
       paidPaise: number;
       attachments?: InvoiceAttachment[];
-      requiresRecalculation: boolean;
     }
-  ): "pending" | "verified" | "metadata_while_pending" {
-    if (persistToServer && inFlightCountRef.current > 0) return "verified";
-    const existing = stagedRecords.find((rec) => rec.id === id);
-    if (!existing) return "verified";
+  ) {
+    const existing = records.find((r) => r.id === id);
+    if (!existing) return;
 
-    const changes = buildTransactionFieldChanges(existing, payload);
-    const now = new Date().toISOString();
+    const nowIso = new Date().toISOString();
+    const trimmedDescription = payload.description.trim();
+    const trimmedInvoiceReference =
+      payload.invoiceReference?.trim() || undefined;
+    const nextAttachments = payload.attachments ?? existing.attachments ?? [];
+    trackAttachments(nextAttachments);
 
-    const prevAttachments = existing.attachments ?? [];
-    const nextAttachments = (payload.attachments ?? prevAttachments).map(
-      (att) => {
-        trackedObjectUrlsRef.current.add(att.previewUrl);
-        return { ...att, transactionId: id };
-      }
+    const existingAttachmentIds = new Set(
+      (existing.attachments ?? []).map((a) => a.id)
     );
+    const nextAttachmentIds = new Set(nextAttachments.map((a) => a.id));
 
-    const prevAttIds = new Set(prevAttachments.map((a) => a.id));
-    const nextAttIds = new Set(nextAttachments.map((a) => a.id));
     const addedAttachments = nextAttachments.filter(
-      (a) => !prevAttIds.has(a.id)
+      (a) => !existingAttachmentIds.has(a.id)
     );
-    const removedAttachments = prevAttachments.filter(
-      (a) => !nextAttIds.has(a.id)
-    );
-
-    const updatedStaged = stagedRecords.map((rec) =>
-      rec.id === id
-        ? {
-            ...rec,
-            date: payload.date,
-            description: payload.description,
-            invoiceReference: payload.invoiceReference,
-            billedPaise: payload.billedPaise,
-            paidPaise: payload.paidPaise,
-            attachments: nextAttachments,
-          }
-        : rec
+    const removedAttachments = (existing.attachments ?? []).filter(
+      (a) => !nextAttachmentIds.has(a.id)
     );
 
-    const eventsToAppend: Omit<AuditEvent, "id" | "sequence">[] = [];
+    const changes = buildTransactionFieldChanges(existing, {
+      date: payload.date,
+      description: trimmedDescription,
+      invoiceReference: trimmedInvoiceReference,
+      billedPaise: payload.billedPaise,
+      paidPaise: payload.paidPaise,
+    });
 
+    setRecords((prev) =>
+      prev.map((rec) =>
+        rec.id === id
+          ? {
+              ...rec,
+              date: payload.date,
+              description: trimmedDescription,
+              invoiceReference: trimmedInvoiceReference,
+              billedPaise: payload.billedPaise,
+              paidPaise: payload.paidPaise,
+              attachments: nextAttachments,
+            }
+          : rec
+      )
+    );
+
+    const events: Omit<AuditEvent, "id" | "sequence">[] = [];
     if (changes.length > 0) {
-      eventsToAppend.push({
+      events.push({
         transactionId: id,
         eventType: "transaction_updated",
-        timestamp: now,
-        transactionDescription: payload.description,
-        invoiceReference: payload.invoiceReference,
+        timestamp: nowIso,
+        transactionDescription: trimmedDescription,
+        invoiceReference: trimmedInvoiceReference,
         changes,
-        isSample: false,
+        summaryNote: "Transaction updated and running balances recalculated.",
       });
     }
 
     for (const att of addedAttachments) {
-      eventsToAppend.push({
+      events.push({
         transactionId: id,
         eventType: "invoice_attachment_added",
-        timestamp: now,
-        transactionDescription: payload.description,
-        invoiceReference: payload.invoiceReference,
+        timestamp: nowIso,
+        transactionDescription: trimmedDescription,
+        invoiceReference: trimmedInvoiceReference,
         attachmentId: att.id,
         attachmentFilename: att.filename,
         changes: [],
-        summaryNote: `Attached invoice image "${att.filename}".`,
-        isSample: false,
+        summaryNote: `Attached invoice file "${att.filename}".`,
       });
     }
 
     for (const att of removedAttachments) {
-      eventsToAppend.push({
+      events.push({
         transactionId: id,
         eventType: "invoice_attachment_removed",
-        timestamp: now,
-        transactionDescription: payload.description,
-        invoiceReference: payload.invoiceReference,
+        timestamp: nowIso,
+        transactionDescription: trimmedDescription,
+        invoiceReference: trimmedInvoiceReference,
         attachmentId: att.id,
         attachmentFilename: att.filename,
         changes: [],
-        summaryNote: `Removed invoice image "${att.filename}".`,
-        isSample: false,
+        summaryNote: `Removed invoice file "${att.filename}".`,
       });
     }
 
-    if (eventsToAppend.length > 0) {
-      appendAuditEvents(eventsToAppend);
-    }
-
-    if (recalculationPending) {
-      setStagedRecords(updatedStaged);
-      syncLedgerMutation({ action: "update", id, payload });
-      return "metadata_while_pending";
-    }
-
-    if (payload.requiresRecalculation) {
-      const earliestAffectedDate =
-        existing.date < payload.date ? existing.date : payload.date;
-
-      setStagedRecords(updatedStaged);
-      setPendingFromDate((prev) =>
-        prev && prev < earliestAffectedDate ? prev : earliestAffectedDate
-      );
-      setPendingEditedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
-      setRecalculationPending(true);
-      syncLedgerMutation({ action: "update", id, payload });
-      return "pending";
-    }
-
-    setStagedRecords(updatedStaged);
-    setVerifiedRecords(updatedStaged);
-    syncLedgerMutation({ action: "update", id, payload });
-    return "verified";
-  }
-
-  function softDeleteTransaction(
-    id: string,
-    lastVerifiedResultingPaise?: number | null
-  ) {
-    if (recalculationPending) return;
-    if (persistToServer && inFlightCountRef.current > 0) return;
-    const existing = stagedRecords.find((rec) => rec.id === id);
-    if (!existing) return;
-
-    const deletedAt = new Date().toISOString();
-    const nextRecords = stagedRecords.map((rec) =>
-      rec.id === id
-        ? {
-            ...rec,
-            deletedAt,
-            lastVerifiedResultingPaise:
-              lastVerifiedResultingPaise ??
-              rec.lastVerifiedResultingPaise ??
-              null,
-          }
-        : rec
-    );
-
-    setStagedRecords(nextRecords);
-    setVerifiedRecords(nextRecords);
-
-    appendAuditEvents([
-      {
-        transactionId: id,
-        eventType: "transaction_deleted",
-        timestamp: deletedAt,
-        transactionDescription: existing.description,
-        invoiceReference: existing.invoiceReference,
-        changes: [],
-        summaryNote: "Soft-deleted and moved to Recycle Bin.",
-        isSample: false,
-      },
-    ]);
+    appendAuditEvents(events);
     syncLedgerMutation({
-      action: "softDelete",
+      action: "update",
       id,
-      lastVerifiedResultingPaise,
+      payload: {
+        date: payload.date,
+        description: payload.description,
+        invoiceReference: payload.invoiceReference,
+        billedPaise: payload.billedPaise,
+        paidPaise: payload.paidPaise,
+        attachments: nextAttachments,
+      },
     });
   }
 
-  function restoreTransaction(
-    id: string,
-    mode: RestoreMode
-  ): "included_verified" | "included_pending" | "reference_only" | "blocked" {
-    if (persistToServer && inFlightCountRef.current > 0) return "blocked";
-    const existing = stagedRecords.find((rec) => rec.id === id);
-    if (!existing || !existing.deletedAt) return "blocked";
+  function softDeleteTransaction(id: string) {
+    const target = records.find((r) => r.id === id);
+    if (!target || target.deletedAt) return;
 
-    if (mode === "include_in_balance" && recalculationPending) {
-      return "blocked";
-    }
-
-    const now = new Date().toISOString();
-
-    if (mode === "reference_only") {
-      const nextRecords = stagedRecords.map((rec) =>
-        rec.id === id
-          ? {
-              ...rec,
-              deletedAt: null,
-              inclusionStatus: "excluded_reference" as const,
-              restoredAt: now,
-            }
-          : rec
-      );
-
-      setStagedRecords(nextRecords);
-      setVerifiedRecords(nextRecords);
-
-      appendAuditEvents([
-        {
-          transactionId: id,
-          eventType: "transaction_restored",
-          timestamp: now,
-          transactionDescription: existing.description,
-          invoiceReference: existing.invoiceReference,
-          changes: [],
-          summaryNote: "Restored from Recycle Bin.",
-          isSample: false,
-        },
-        {
-          transactionId: id,
-          eventType: "transaction_restored_reference_only",
-          timestamp: now,
-          transactionDescription: existing.description,
-          invoiceReference: existing.invoiceReference,
-          changes: [],
-          summaryNote:
-            "Marked Excluded from Balance — active financial totals unchanged.",
-          isSample: false,
-        },
-      ]);
-
-      syncLedgerMutation({ action: "restore", id, mode });
-      return "reference_only";
-    }
-
-    // Option A: Restore and Include in Balance
-    const restoredCandidate: TransactionRecordInput = {
-      ...existing,
-      deletedAt: null,
-      inclusionStatus: "included",
-      restoredAt: now,
-    };
-
-    const requiresRecalculation = doesRestoringAffectSubsequentBalances(
-      activeRecords,
-      restoredCandidate
+    const nowIso = new Date().toISOString();
+    setRecords((prev) =>
+      prev.map((rec) => (rec.id === id ? { ...rec, deletedAt: nowIso } : rec))
     );
 
-    const nextRecords = stagedRecords.map((rec) =>
-      rec.id === id ? restoredCandidate : rec
+    appendAuditEvents([
+      {
+        transactionId: target.id,
+        eventType: "transaction_deleted",
+        timestamp: nowIso,
+        transactionDescription: target.description,
+        invoiceReference: target.invoiceReference,
+        changes: [],
+        summaryNote:
+          "Transaction moved to Recycle Bin and excluded from active balance.",
+      },
+    ]);
+
+    syncLedgerMutation({ action: "softDelete", id });
+  }
+
+  function restoreTransaction(id: string) {
+    const existing = records.find((r) => r.id === id);
+    if (!existing || !existing.deletedAt) return;
+
+    const nowIso = new Date().toISOString();
+    setRecords((prev) =>
+      prev.map((rec) => (rec.id === id ? { ...rec, deletedAt: null } : rec))
     );
 
     appendAuditEvents([
       {
         transactionId: id,
         eventType: "transaction_restored",
-        timestamp: now,
+        timestamp: nowIso,
         transactionDescription: existing.description,
         invoiceReference: existing.invoiceReference,
         changes: [],
-        summaryNote: "Restored from Recycle Bin.",
-        isSample: false,
-      },
-      {
-        transactionId: id,
-        eventType: "transaction_included_in_balance",
-        timestamp: now,
-        transactionDescription: existing.description,
-        invoiceReference: existing.invoiceReference,
-        changes: [],
-        summaryNote: requiresRecalculation
-          ? "Included in balance — historical recalculation pending."
-          : "Included in active financial balance.",
-        isSample: false,
+        summaryNote:
+          "Transaction restored from Recycle Bin and balances recalculated.",
       },
     ]);
 
-    if (requiresRecalculation) {
-      setStagedRecords(nextRecords);
-      setPendingFromDate((prev) =>
-        prev && prev < restoredCandidate.date ? prev : restoredCandidate.date
-      );
-      setPendingEditedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
-      setRecalculationPending(true);
-      syncLedgerMutation({ action: "restore", id, mode });
-      return "included_pending";
-    }
-
-    setStagedRecords(nextRecords);
-    setVerifiedRecords(nextRecords);
-    syncLedgerMutation({ action: "restore", id, mode });
-    return "included_verified";
-  }
-
-  function confirmRecalculation() {
-    if (persistToServer && inFlightCountRef.current > 0) return;
-    const now = new Date().toISOString();
-    const sortedVerified = [...stagedRecords].sort((a, b) =>
-      compareTransactionsChronological(a, b)
-    );
-    const nextLedger = recalculateLedger(sortedVerified);
-
-    setStagedRecords(sortedVerified);
-    setVerifiedRecords(sortedVerified);
-    setRecalculationPending(false);
-    setPendingFromDate(null);
-    setPendingEditedIds([]);
-
-    appendAuditEvents([
-      {
-        transactionId: pendingEditedIds[0] ?? "ledger",
-        eventType: "balance_recalculation_completed",
-        timestamp: now,
-        transactionDescription: "Ledger chronological balance recalculation",
-        changes: [],
-        summaryNote: `Verified Supplier Credit Balance: ${formatINR(nextLedger.summary.outstandingPayablePaise)}`,
-        isSample: false,
-      },
-    ]);
-    syncLedgerMutation({ action: "confirmRecalculation" });
-  }
-
-  function discardPendingChanges() {
-    if (persistToServer && inFlightCountRef.current > 0) return;
-    setStagedRecords([...verifiedRecords]);
-    setRecalculationPending(false);
-    setPendingFromDate(null);
-    setPendingEditedIds([]);
-    syncLedgerMutation({ action: "discardPending" });
-  }
-
-  function updateDateFormat(dateFormat: DateFormatOption) {
-    setSettings((prev) => ({
-      ...prev,
-      general: {
-        ...prev.general,
-        dateFormat,
-      },
-    }));
-    syncSettingsMutation({ dateFormat });
-  }
-
-  function updateTheme(theme: ThemeOption) {
-    setSettings((prev) => ({
-      ...prev,
-      appearance: {
-        ...prev.appearance,
-        theme,
-      },
-    }));
-    syncSettingsMutation({ theme });
-  }
-
-  function updateSupplierAndBusiness(
-    supplier: SupplierSettings,
-    business: BusinessSettings
-  ) {
-    setSettings((prev) => ({
-      ...prev,
-      supplier,
-      business,
-    }));
-    syncSettingsMutation({ supplier, business });
+    syncLedgerMutation({ action: "restore", id });
   }
 
   return (
     <LedgerContext.Provider
       value={{
-        verifiedRecords,
-        stagedRecords,
-        verifiedLedger,
-        stagedLedger,
+        records,
+        ledger,
         activeRecords,
         deletedRecords,
-        referenceOnlyRecords,
-        recalculationPending,
-        pendingFromDate,
-        pendingEditedIdSet,
-        pendingAffectedIds,
         auditEventsNewestFirst,
         settings,
         updateDateFormat,
@@ -786,8 +538,6 @@ export function LedgerProvider({
         updateTransaction,
         softDeleteTransaction,
         restoreTransaction,
-        confirmRecalculation,
-        discardPendingChanges,
         isSyncing,
         syncError,
         clearSyncError,
@@ -802,7 +552,7 @@ export function LedgerProvider({
 export function useLedger(): LedgerContextValue {
   const ctx = useContext(LedgerContext);
   if (!ctx) {
-    throw new Error("useLedger must be used within a LedgerProvider.");
+    throw new Error("useLedger must be used inside LedgerProvider.");
   }
   return ctx;
 }

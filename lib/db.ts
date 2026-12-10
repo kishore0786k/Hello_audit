@@ -38,34 +38,11 @@ function initializeSchema(db: Database.Database): void {
       billed_paise INTEGER NOT NULL CHECK (billed_paise >= 0 AND billed_paise <= 10000000000),
       paid_paise INTEGER NOT NULL CHECK (paid_paise >= 0 AND paid_paise <= 10000000000),
       deleted_at TEXT,
-      last_verified_resulting_paise INTEGER,
-      inclusion_status TEXT NOT NULL DEFAULT 'included' CHECK (inclusion_status IN ('included', 'excluded_reference')),
-      restored_at TEXT,
       CHECK (billed_paise > 0 OR paid_paise > 0)
     );
 
-    CREATE TABLE IF NOT EXISTS staged_transactions (
-      id TEXT PRIMARY KEY,
-      sequence INTEGER NOT NULL UNIQUE,
-      tx_date TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      description TEXT NOT NULL DEFAULT '',
-      invoice_reference TEXT,
-      billed_paise INTEGER NOT NULL CHECK (billed_paise >= 0 AND billed_paise <= 10000000000),
-      paid_paise INTEGER NOT NULL CHECK (paid_paise >= 0 AND paid_paise <= 10000000000),
-      deleted_at TEXT,
-      last_verified_resulting_paise INTEGER,
-      inclusion_status TEXT NOT NULL DEFAULT 'included' CHECK (inclusion_status IN ('included', 'excluded_reference')),
-      restored_at TEXT,
-      CHECK (billed_paise > 0 OR paid_paise > 0)
-    );
-
-    CREATE TABLE IF NOT EXISTS recalculation_state (
-      id INTEGER PRIMARY KEY CHECK (id = 1),
-      pending INTEGER NOT NULL DEFAULT 0 CHECK (pending IN (0, 1)),
-      pending_from_date TEXT,
-      pending_edited_ids_json TEXT NOT NULL DEFAULT '[]'
-    );
+    DROP TABLE IF EXISTS staged_transactions;
+    DROP TABLE IF EXISTS recalculation_state;
 
     CREATE TABLE IF NOT EXISTS attachments (
       id TEXT PRIMARY KEY,
@@ -120,11 +97,6 @@ function initializeSchema(db: Database.Database): void {
       SELECT RAISE(ABORT, 'audit_events is append-only; DELETE is prohibited.');
     END;
   `);
-
-  db.prepare(
-    `INSERT OR IGNORE INTO recalculation_state (id, pending, pending_from_date, pending_edited_ids_json)
-     VALUES (1, 0, NULL, '[]')`
-  ).run();
 
   db.prepare(
     `INSERT OR IGNORE INTO app_settings (id, date_format, time_zone, currency, theme, supplier_json, business_json)

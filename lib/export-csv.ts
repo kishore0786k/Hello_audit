@@ -1,16 +1,12 @@
 import { formatAuditTimestamp, getAuditEventLabel } from "@/lib/audit";
 import {
-  deriveTransactionType,
   formatINR,
   getBalanceStatusLabel,
   recalculateLedger,
 } from "@/lib/finance";
 import { formatDisplayDate, isValidISODate } from "@/lib/formatters";
 import type { AuditEvent } from "@/types/audit";
-import type {
-  InvoiceAttachment,
-  TransactionRecordInput,
-} from "@/types/ledger";
+import type { InvoiceAttachment } from "@/types/ledger";
 import type { DateFormatOption } from "@/types/settings";
 import type { LedgerBootstrapState } from "@/lib/ledger-repository";
 
@@ -130,7 +126,7 @@ export function buildTransactionExportRows(
   const supplierName = optionalText(state.settings.supplier.name);
   const supplierId = optionalText(state.settings.supplier.code);
   const businessName = optionalText(state.settings.business.businessName);
-  const { transactionsNewestFirst } = recalculateLedger(state.verifiedRecords);
+  const { transactionsNewestFirst } = recalculateLedger(state.records);
 
   const rows: TransactionExportRow[] = transactionsNewestFirst.map((tx) => ({
     sourceId: tx.id,
@@ -149,53 +145,7 @@ export function buildTransactionExportRows(
     attachments: makeAttachmentExports(tx.attachments),
   }));
 
-  const referenceOnly = state.verifiedRecords
-    .filter(
-      (record) =>
-        !record.deletedAt && record.inclusionStatus === "excluded_reference"
-    )
-    .sort((a, b) => b.date.localeCompare(a.date));
-
-  for (const record of referenceOnly) {
-    rows.push(
-      makeReferenceOnlyRow(
-        record,
-        supplierName,
-        supplierId,
-        businessName,
-        dateFormat
-      )
-    );
-  }
-
   return rows;
-}
-
-function makeReferenceOnlyRow(
-  record: TransactionRecordInput,
-  supplierName: string,
-  supplierId: string,
-  businessName: string,
-  dateFormat: DateFormatOption
-): TransactionExportRow {
-  return {
-    sourceId: record.id,
-    date: formatDisplayDate(record.date, dateFormat),
-    supplierName,
-    supplierId,
-    businessName,
-    invoiceNumber: optionalText(record.invoiceReference),
-    description: optionalText(record.description),
-    transactionType: transactionTypeLabel(
-      deriveTransactionType(record.billedPaise, record.paidPaise)
-    ),
-    paid: formatINR(record.paidPaise),
-    billed: formatINR(record.billedPaise),
-    resultingBalance: "—",
-    balanceStatus: "—",
-    inclusionStatus: "Excluded",
-    attachments: makeAttachmentExports(record.attachments),
-  };
 }
 
 function formatAuditValue(
@@ -255,7 +205,7 @@ function makeAuditRow(
   previousValue: string,
   newValue: string
 ): AuditExportRow {
-  const relatedTransaction = state.verifiedRecords.find(
+  const relatedTransaction = state.records.find(
     (record) => record.id === event.transactionId
   );
   const transactionDate = relatedTransaction
@@ -349,7 +299,7 @@ function toCsvRow(cells: readonly string[]): string {
 
 export function buildTransactionsCsv(state: LedgerBootstrapState): string {
   const dateByTransactionId = new Map(
-    state.verifiedRecords.map((record) => [record.id, record.date])
+    state.records.map((record) => [record.id, record.date])
   );
   const header = toCsvRow([
     "Date (YYYYMMMDD)",
@@ -398,7 +348,7 @@ export function buildAuditHistoryCsv(state: LedgerBootstrapState): string {
     state.auditEvents.map((event) => [String(event.sequence), event])
   );
   const transactionDateById = new Map(
-    state.verifiedRecords.map((record) => [record.id, record.date])
+    state.records.map((record) => [record.id, record.date])
   );
   const changeIndexBySequence = new Map<string, number>();
   const header = toCsvRow([

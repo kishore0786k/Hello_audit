@@ -2,8 +2,6 @@ export type TransactionType = "payment" | "billing" | "combined";
 
 export type BalanceStatus = "payable" | "settled" | "advance";
 
-export type InclusionStatus = "included" | "excluded_reference";
-
 export type AllowedAttachmentMimeType =
   | "image/jpeg"
   | "image/png"
@@ -29,11 +27,7 @@ export interface TransactionRecordInput {
   billedPaise: number;
   paidPaise: number;
   attachments?: InvoiceAttachment[];
-  isMock?: boolean;
   deletedAt?: string | null;
-  lastVerifiedResultingPaise?: number | null;
-  inclusionStatus?: InclusionStatus;
-  restoredAt?: string | null;
 }
 
 export interface TransactionFilters {

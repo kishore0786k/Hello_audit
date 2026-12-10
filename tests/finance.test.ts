@@ -3,8 +3,6 @@ import {
   calculateOutstandingPayablePaise,
   compareTransactionsChronological,
   deriveTransactionType,
-  doesEditAffectSubsequentBalances,
-  doesRestoringAffectSubsequentBalances,
   filterTransactions,
   formatINR,
   getBalanceInterpretationText,
@@ -105,19 +103,6 @@ describe("Integer-paise parsing, formatting, and validation", () => {
     });
     expect(invalidNegative.errors.paidAmount).toBeDefined();
     expect(invalidNegative.errors.billedAmount).toBeUndefined();
-
-    const lockedResult = validateTransactionEntryInput({
-      date: "invalid-date",
-      description: "Updated memo",
-      paidAmountRaw: "invalid",
-      billedAmountRaw: "invalid",
-      balanceLocked: true,
-      lockedPaidPaise: 0,
-      lockedBilledPaise: 150_000,
-    });
-    expect(lockedResult.errors).toEqual({});
-    expect(lockedResult.paidPaise).toBe(0);
-    expect(lockedResult.billedPaise).toBe(150_000);
   });
 });
 
@@ -219,7 +204,7 @@ describe("Chronological ordering and exclusions", () => {
     expect(byId.get("tx-seq-3")?.resultingOutstandingPaise).toBe(-550);
   });
 
-  it("excludes soft-deleted and excluded_reference records from balances and totals", () => {
+  it("excludes soft-deleted records from balances and totals", () => {
     const records: TransactionRecordInput[] = [
       makeRecord({
         id: "active-1",
@@ -235,18 +220,10 @@ describe("Chronological ordering and exclusions", () => {
         deletedAt: "2026-11-03T10:00:00.000Z",
       }),
       makeRecord({
-        id: "ref-only-1",
-        sequence: 3,
-        date: "2026-11-03",
-        paidPaise: 900_000,
-        inclusionStatus: "excluded_reference",
-      }),
-      makeRecord({
         id: "active-2",
-        sequence: 4,
+        sequence: 3,
         date: "2026-11-04",
         paidPaise: 40_000,
-        inclusionStatus: "included",
         deletedAt: null,
       }),
     ];
@@ -278,7 +255,7 @@ describe("Chronological ordering and exclusions", () => {
   });
 });
 
-describe("Historical edit & restore impact detection", () => {
+describe("Transaction filtering and running balance scenarios", () => {
   const baseRecords: TransactionRecordInput[] = [
     makeRecord({
       id: "t1",
@@ -302,66 +279,6 @@ describe("Historical edit & restore impact detection", () => {
       deletedAt: "2026-11-16T00:00:00.000Z",
     }),
   ];
-
-  it("detects when edits affect subsequent active balances", () => {
-    // Editing earlier t1's amount affects t2
-    expect(
-      doesEditAffectSubsequentBalances(baseRecords, baseRecords[0], {
-        date: "2026-11-01",
-        billedPaise: 120_000,
-        paidPaise: 0,
-      })
-    ).toBe(true);
-
-    // Editing latest active t2's amount (without moving date earlier) does not affect subsequent active rows
-    expect(
-      doesEditAffectSubsequentBalances(baseRecords, baseRecords[1], {
-        date: "2026-11-10",
-        billedPaise: 0,
-        paidPaise: 60_000,
-      })
-    ).toBe(false);
-
-    // Moving latest active t2 earlier than t1 affects subsequent balances
-    expect(
-      doesEditAffectSubsequentBalances(baseRecords, baseRecords[1], {
-        date: "2026-10-25",
-        billedPaise: 0,
-        paidPaise: 50_000,
-      })
-    ).toBe(true);
-
-    // Metadata-only change (same date & amounts) never requires recalculation
-    expect(
-      doesEditAffectSubsequentBalances(baseRecords, baseRecords[0], {
-        date: "2026-11-01",
-        billedPaise: 100_000,
-        paidPaise: 0,
-      })
-    ).toBe(false);
-  });
-
-  it("detects when restoring a deleted transaction precedes active entries", () => {
-    const oldDeleted = makeRecord({
-      id: "old-del",
-      sequence: 4,
-      date: "2026-11-05",
-      billedPaise: 10_000,
-    });
-    expect(doesRestoringAffectSubsequentBalances(baseRecords, oldDeleted)).toBe(
-      true
-    );
-
-    const latestDeleted = makeRecord({
-      id: "new-del",
-      sequence: 5,
-      date: "2026-11-20",
-      billedPaise: 10_000,
-    });
-    expect(
-      doesRestoringAffectSubsequentBalances(baseRecords, latestDeleted)
-    ).toBe(false);
-  });
 
   it("filters transactions by search, date range, type, and resulting status", () => {
     const { transactionsNewestFirst } = recalculateLedger(baseRecords);

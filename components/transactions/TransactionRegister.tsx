@@ -25,9 +25,6 @@ interface TransactionRegisterProps {
   transactions: readonly LedgerTransaction[];
   totalActiveCount: number;
   hasActiveFilters: boolean;
-  recalculationPending: boolean;
-  pendingAffectedIds: ReadonlySet<string>;
-  pendingEditedIds: ReadonlySet<string>;
   dateFormat?: DateFormatOption;
   onEdit: (transaction: LedgerTransaction) => void;
   onDelete: (transaction: LedgerTransaction) => void;
@@ -40,9 +37,6 @@ export function TransactionRegister({
   transactions,
   totalActiveCount,
   hasActiveFilters,
-  recalculationPending,
-  pendingAffectedIds,
-  pendingEditedIds,
   dateFormat = "DD MMM YYYY",
   onEdit,
   onDelete,
@@ -56,9 +50,7 @@ export function TransactionRegister({
         <div>
           <CardTitle>Transaction Register</CardTitle>
           <CardDescription>
-            {recalculationPending
-              ? "Pending recalculation — affected rows are marked until balances are confirmed."
-              : "Chronological running balances calculated from ₹0.00 (newest entries shown first)."}
+            Chronological running balances calculated from ₹0.00 (newest entries shown first).
           </CardDescription>
         </div>
         <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -77,12 +69,7 @@ export function TransactionRegister({
               Add a supplier bill, payment, or combined transaction to start
               tracking supplier credit balance.
             </p>
-            <Button
-              className="mt-4"
-              size="sm"
-              disabled={recalculationPending}
-              onClick={onAddClick}
-            >
+            <Button className="mt-4" size="sm" onClick={onAddClick}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               Add Transaction
             </Button>
@@ -164,18 +151,12 @@ export function TransactionRegister({
               <tbody className="divide-y divide-token-subtle">
                 {transactions.map((tx) => {
                   const invoiceRef = formatInvoiceReference(tx.invoiceReference);
-                  const isRowPending =
-                    recalculationPending && pendingAffectedIds.has(tx.id);
-                  const isRowEdited =
-                    recalculationPending && pendingEditedIds.has(tx.id);
                   const attachmentCount = tx.attachments?.length ?? 0;
 
                   return (
                     <tr
                       key={tx.id}
-                      className={`transition-colors hover:bg-surface-subtle ${
-                        isRowPending ? "bg-amber-50/35 dark:bg-amber-950/25" : ""
-                      }`}
+                      className="transition-colors hover:bg-surface-subtle"
                     >
                       <td className="px-4 py-3.5 align-top text-[13px] whitespace-nowrap tabular-nums text-slate-600 xl:px-5 dark:text-slate-300">
                         {formatDisplayDate(tx.date, dateFormat)}
@@ -186,14 +167,8 @@ export function TransactionRegister({
                         </p>
                         <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                           <span>
-                            {getTransactionTypeLabel(tx.type)}
-                            {tx.isMock ? " • Sample" : " • Local entry"}
+                            {getTransactionTypeLabel(tx.type)} • Local entry
                           </span>
-                          {isRowEdited ? (
-                            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-amber-900 uppercase dark:bg-amber-900/60 dark:text-amber-200">
-                              Edited
-                            </span>
-                          ) : null}
                           {attachmentCount > 0 ? (
                             <button
                               type="button"
@@ -238,22 +213,12 @@ export function TransactionRegister({
                         {tx.billedPaise > 0 ? formatINR(tx.billedPaise) : "—"}
                       </td>
                       <td className="px-3 py-3.5 align-top text-right text-[13px] font-semibold whitespace-nowrap tabular-nums text-slate-900 xl:px-4 dark:text-slate-100">
-                        {isRowPending ? (
-                          <span className="text-xs font-medium text-amber-800 dark:text-amber-300">
-                            Pending
-                          </span>
-                        ) : (
-                          formatINR(tx.resultingOutstandingPaise)
-                        )}
+                        {formatINR(tx.resultingOutstandingPaise)}
                       </td>
                       <td className="px-3 py-3.5 align-top text-right whitespace-nowrap xl:px-4">
-                        {isRowPending ? (
-                          <StatusBadge tone="pending">Pending</StatusBadge>
-                        ) : (
-                          <StatusBadge tone={tx.resultingStatus}>
-                            {getBalanceStatusLabel(tx.resultingStatus)}
-                          </StatusBadge>
-                        )}
+                        <StatusBadge tone={tx.resultingStatus}>
+                          {getBalanceStatusLabel(tx.resultingStatus)}
+                        </StatusBadge>
                       </td>
                       <td className="px-4 py-3.5 align-top text-right whitespace-nowrap xl:px-5">
                         <div className="inline-flex items-center justify-end gap-1">
@@ -270,13 +235,8 @@ export function TransactionRegister({
                           <Button
                             variant="ghost"
                             size="sm"
-                            disabled={recalculationPending}
                             aria-label={`Delete ${tx.description}`}
-                            title={
-                              recalculationPending
-                                ? "Confirm balance recalculation before deleting"
-                                : "Soft-delete transaction"
-                            }
+                            title="Move transaction to Recycle Bin"
                             onClick={() => onDelete(tx)}
                             className="h-9 w-9 p-0 text-slate-500 hover:bg-red-50 hover:text-red-700 disabled:hover:bg-transparent dark:text-slate-400 dark:hover:bg-red-950/50 dark:hover:text-red-300"
                           >
@@ -294,19 +254,10 @@ export function TransactionRegister({
           {/* Mobile & Tablet Card List */}
           <ul className="divide-y divide-slate-100 lg:hidden dark:divide-slate-700/80">
             {transactions.map((tx) => {
-              const isRowPending =
-                recalculationPending && pendingAffectedIds.has(tx.id);
-              const isRowEdited =
-                recalculationPending && pendingEditedIds.has(tx.id);
               const attachmentCount = tx.attachments?.length ?? 0;
 
               return (
-                <li
-                  key={tx.id}
-                  className={`space-y-3 px-4 py-4 sm:px-6 ${
-                    isRowPending ? "bg-amber-50/35 dark:bg-amber-950/25" : ""
-                  }`}
-                >
+                <li key={tx.id} className="space-y-3 px-4 py-4 sm:px-6">
                   <div className="flex items-start justify-between gap-2.5">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">
@@ -314,23 +265,14 @@ export function TransactionRegister({
                           {formatDisplayDate(tx.date, dateFormat)} •{" "}
                           {getTransactionTypeLabel(tx.type)}
                         </span>
-                        {isRowEdited ? (
-                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-amber-900 uppercase dark:bg-amber-900/60 dark:text-amber-200">
-                            Edited
-                          </span>
-                        ) : null}
                       </div>
                       <p className="mt-1 text-sm font-medium break-words text-slate-900 dark:text-slate-100">
                         {formatDescription(tx.description)}
                       </p>
                     </div>
-                    {isRowPending ? (
-                      <StatusBadge tone="pending">Pending</StatusBadge>
-                    ) : (
-                      <StatusBadge tone={tx.resultingStatus}>
-                        {getBalanceStatusLabel(tx.resultingStatus)}
-                      </StatusBadge>
-                    )}
+                    <StatusBadge tone={tx.resultingStatus}>
+                      {getBalanceStatusLabel(tx.resultingStatus)}
+                    </StatusBadge>
                   </div>
 
                   <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -374,13 +316,7 @@ export function TransactionRegister({
                         Payable
                       </p>
                       <p className="mt-0.5 text-[13px] font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-                        {isRowPending ? (
-                          <span className="text-xs font-medium text-amber-800 dark:text-amber-300">
-                            Pending
-                          </span>
-                        ) : (
-                          formatINR(tx.resultingOutstandingPaise)
-                        )}
+                        {formatINR(tx.resultingOutstandingPaise)}
                       </p>
                     </div>
                   </div>
@@ -410,9 +346,8 @@ export function TransactionRegister({
                       <Button
                         variant="secondary"
                         size="sm"
-                        disabled={recalculationPending}
                         onClick={() => onDelete(tx)}
-                        className="text-red-700 hover:bg-red-50 disabled:text-slate-400 dark:text-red-400 dark:hover:bg-red-950/50 dark:disabled:text-slate-500"
+                        className="text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/50"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         Delete
