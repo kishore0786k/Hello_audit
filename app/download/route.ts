@@ -15,7 +15,7 @@ function renderDownloadPage(installerUrl: string | null): string {
   const version = escapeHtml(packageJson.version);
   const downloadAction = installerUrl
     ? `<a class="button button-primary" href="${escapeHtml(installerUrl)}" download>Download for Windows</a><p class="helper">Installer hosted on GitHub Releases.</p>`
-    : `<button class="button button-disabled" type="button" disabled>Download for Windows</button><p class="helper" role="status">The Windows installer link is not configured yet. Use the browser app for now.</p>`;
+    : `<button class="button button-disabled" type="button" disabled>Download for Windows</button><p class="helper" role="status">The Windows installer will be available after a versioned GitHub Release is published. Use the browser app for now.</p>`;
 
   return `<!doctype html>
 <html lang="en">

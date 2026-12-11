@@ -1,0 +1,84 @@
+name: Windows installer release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-installer-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-stage-release:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Verify release tag matches package version
+        shell: pwsh
+        run: |
+          $packageVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $expectedTag = "v$packageVersion"
+          if ($env:GITHUB_REF_NAME -ne $expectedTag) {
+            throw "Release tag '$env:GITHUB_REF_NAME' must match package version '$expectedTag'."
+          }
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run quality checks
+        run: |
+          npm run typecheck
+          npm run lint
+          npm test
+
+      - name: Build Windows x64 installer
+        run: npm run dist:win
+
+      - name: Verify installer artifact
+        shell: pwsh
+        run: |
+          $packageVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $installerPath = "release/Supplier Ledger Setup.exe"
+          $applicationPath = "release/win-unpacked/Supplier Ledger.exe"
+          if (!(Test-Path -LiteralPath $installerPath)) {
+            throw "Missing NSIS installer: $installerPath"
+          }
+          if (!(Test-Path -LiteralPath $applicationPath)) {
+            throw "Missing unpacked x64 application: $applicationPath"
+          }
+          $installerVersion = (Get-Item -LiteralPath $installerPath).VersionInfo.ProductVersion
+          if ($installerVersion -ne $packageVersion) {
+            throw "Installer version '$installerVersion' does not match package version '$packageVersion'."
+          }
+          Get-Item -LiteralPath $installerPath | Select-Object FullName, Length
+          Write-Host "Verified Supplier Ledger $installerVersion Windows x64 NSIS installer."
+
+      - name: Stage installer as a draft GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh --version
+          gh release create "$env:GITHUB_REF_NAME" "release/Supplier Ledger Setup.exe" `
+            --repo "$env:GITHUB_REPOSITORY" `
+            --title "Supplier Ledger $env:GITHUB_REF_NAME" `
+            --generate-notes `
+            --draft `
+            --verify-tag

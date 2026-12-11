@@ -40,7 +40,9 @@ describe("Windows installer download configuration", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("text/html");
     expect(html).toContain("Open browser app");
-    expect(html).toContain("The Windows installer link is not configured yet.");
+    expect(html).toContain(
+      "The Windows installer will be available after a versioned GitHub Release is published."
+    );
     expect(html).toContain("Version v0.1.0");
     expect(html).not.toContain('class="button button-primary"');
   });

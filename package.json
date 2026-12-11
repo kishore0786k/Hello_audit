@@ -18,7 +18,7 @@
     "electron:prepare": "npm run build && node scripts/prepare-standalone.cjs",
     "electron:start": "electron .",
     "dist:bundle": "node scripts/assemble-portable-bundle.cjs",
-    "dist:win": "npm run electron:prepare && electron-builder --win && node scripts/assemble-portable-bundle.cjs"
+    "dist:win": "npm run electron:prepare && electron-builder --win --x64 && node scripts/assemble-portable-bundle.cjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

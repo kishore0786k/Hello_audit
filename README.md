@@ -178,6 +178,12 @@ npm run build
 npm run start
 ```
 
+### Windows installer release
+
+`npm run dist:win` builds the x64 NSIS installer at `release/Supplier Ledger Setup.exe` using the Electron Builder configuration in `package.json`. The ignored `release/` output is not committed to the source repository.
+
+Push a tag matching the package version (for example, `v0.1.0` when `package.json` is `0.1.0`) to run `.github/workflows/windows-release.yml`. The workflow builds and attaches the installer to a **draft** GitHub Release so an owner can verify and publish it. After publishing, copy the installer’s direct versioned asset URL into the Vercel `ELECTRON_DOWNLOAD_URL` environment variable and redeploy the website. The application-selection page keeps the Windows button disabled until that URL is configured and validated.
+
 ---
 
 ## 8. Future Development (Planned, Not Implemented)
