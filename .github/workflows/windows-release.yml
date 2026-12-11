@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing version tag to build and stage as a draft release"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -22,6 +28,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v7
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref }}
           persist-credentials: false
 
       - name: Set up Node.js
@@ -31,12 +38,14 @@ jobs:
           cache: npm
 
       - name: Verify release tag matches package version
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
         shell: pwsh
         run: |
           $packageVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
           $expectedTag = "v$packageVersion"
-          if ($env:GITHUB_REF_NAME -ne $expectedTag) {
-            throw "Release tag '$env:GITHUB_REF_NAME' must match package version '$expectedTag'."
+          if ($env:RELEASE_TAG -ne $expectedTag) {
+            throw "Release tag '$env:RELEASE_TAG' must match package version '$expectedTag'."
           }
 
       - name: Install dependencies
@@ -49,7 +58,14 @@ jobs:
           npm test
 
       - name: Build Windows x64 installer
-        run: npm run dist:win
+        shell: pwsh
+        run: |
+          npm run electron:prepare
+          if ($LASTEXITCODE -ne 0) { throw "electron:prepare failed with exit code $LASTEXITCODE" }
+          npx electron-builder --win --x64 --publish never
+          if ($LASTEXITCODE -ne 0) { throw "Electron Builder failed with exit code $LASTEXITCODE" }
+          node scripts/assemble-portable-bundle.cjs
+          if ($LASTEXITCODE -ne 0) { throw "Portable bundle assembly failed with exit code $LASTEXITCODE" }
 
       - name: Verify installer artifact
         shell: pwsh
@@ -73,12 +89,13 @@ jobs:
       - name: Stage installer as a draft GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
         shell: pwsh
         run: |
           gh --version
-          gh release create "$env:GITHUB_REF_NAME" "release/Supplier Ledger Setup.exe" `
+          gh release create "$env:RELEASE_TAG" "release/Supplier Ledger Setup.exe" `
             --repo "$env:GITHUB_REPOSITORY" `
-            --title "Supplier Ledger $env:GITHUB_REF_NAME" `
+            --title "Supplier Ledger $env:RELEASE_TAG" `
             --generate-notes `
             --draft `
             --verify-tag
