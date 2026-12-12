@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { cache } from "react";
 
 export function isCloudMode(): boolean {
   if (process.env.SUPPLIER_LEDGER_STORAGE === "sqlite") {
@@ -43,10 +44,10 @@ export async function createSupabaseServerClient(): Promise<SupabaseClient> {
   });
 }
 
-export async function getAuthenticatedCloudContext(): Promise<{
+export const getAuthenticatedCloudContext = cache(async (): Promise<{
   supabase: SupabaseClient;
   user: User;
-} | null> {
+} | null> => {
   if (!isCloudMode()) return null;
   const supabase = await createSupabaseServerClient();
   const {
@@ -55,7 +56,7 @@ export async function getAuthenticatedCloudContext(): Promise<{
   } = await supabase.auth.getUser();
   if (error || !user) return null;
   return { supabase, user };
-}
+});
 
 /**
  * Server-only Supabase admin client using SUPABASE_SECRET_KEY.

@@ -1,17 +1,11 @@
-import { redirect } from "next/navigation";
 import { DashboardView } from "@/components/dashboard/DashboardView";
+import { DashboardThemeToggle } from "@/components/dashboard/DashboardThemeToggle";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import {
-  getAuthenticatedCloudContext,
-  isCloudMode,
-} from "@/lib/supabase/server";
+import { isCloudMode } from "@/lib/supabase/server";
 
-export default async function DashboardPage() {
+export default function DashboardPage() {
   const cloudMode = isCloudMode();
-  if (cloudMode && !(await getAuthenticatedCloudContext())) {
-    redirect("/login");
-  }
 
   return (
     <div>
@@ -23,6 +17,7 @@ export default async function DashboardPage() {
             {cloudMode ? "Supabase Cloud" : "Persistent SQLite"}
           </StatusBadge>
         }
+        actions={<DashboardThemeToggle />}
       />
       <DashboardView />
     </div>
