@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { AlertTriangle, Menu, ShieldCheck, X } from "lucide-react";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { ElectronUpdateBanner } from "@/components/layout/ElectronUpdateBanner";
 import { useLedger } from "@/components/providers/LedgerProvider";
 import { APP_NAME } from "@/constants/ledger";
 
@@ -73,6 +74,7 @@ export function AppShell({ children }: AppShellProps) {
         </div>
 
         <main className="min-w-0 w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8 xl:px-10">
+          <ElectronUpdateBanner />
           {syncError ? (
             <div
               role="alert"

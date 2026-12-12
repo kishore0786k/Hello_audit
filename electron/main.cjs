@@ -6,6 +6,7 @@ const {
   safeStorage,
   shell,
 } = require("electron");
+const { autoUpdater } = require("electron-updater");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
@@ -29,6 +30,113 @@ let mainWindow = null;
 let ownedServerPid = null;
 let activeServerPort = SHARED_PORT;
 let isQuitting = false;
+let updateCheckInFlight = null;
+let updateCheckTimer = null;
+let updateState = { status: "idle" };
+
+const UPDATE_CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
+
+function publishUpdateState(nextState) {
+  updateState = { ...nextState };
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send("supplier-ledger:update:status", updateState);
+  }
+  return { ...updateState };
+}
+
+function configureAutoUpdater() {
+  if (!app.isPackaged || process.platform !== "win32") return;
+
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = false;
+  autoUpdater.allowDowngrade = false;
+
+  autoUpdater.on("checking-for-update", () => {
+    publishUpdateState({ status: "checking" });
+  });
+  autoUpdater.on("update-available", (info) => {
+    publishUpdateState({ status: "available", version: info.version });
+  });
+  autoUpdater.on("update-not-available", () => {
+    publishUpdateState({ status: "current" });
+  });
+  autoUpdater.on("download-progress", (progress) => {
+    publishUpdateState({
+      status: "downloading",
+      version: updateState.version,
+      percent: Math.max(0, Math.min(100, Math.round(progress.percent))),
+    });
+  });
+  autoUpdater.on("update-downloaded", (info) => {
+    publishUpdateState({ status: "downloaded", version: info.version });
+  });
+  autoUpdater.on("error", (error) => {
+    publishUpdateState({
+      status: "error",
+      version: updateState.version,
+      message: error instanceof Error ? error.message : "Update failed.",
+    });
+  });
+
+  updateCheckTimer = setInterval(() => {
+    void checkForAppUpdates();
+  }, UPDATE_CHECK_INTERVAL_MS);
+  updateCheckTimer.unref?.();
+}
+
+async function checkForAppUpdates() {
+  if (!app.isPackaged || process.platform !== "win32") {
+    return publishUpdateState({ status: "unsupported" });
+  }
+  if (["downloading", "downloaded"].includes(updateState.status)) {
+    return { ...updateState };
+  }
+  if (updateCheckInFlight) return updateCheckInFlight;
+
+  updateCheckInFlight = (async () => {
+    publishUpdateState({ status: "checking" });
+    try {
+      await autoUpdater.checkForUpdates();
+    } catch (error) {
+      publishUpdateState({
+        status: "error",
+        version: updateState.version,
+        message: error instanceof Error ? error.message : "Update check failed.",
+      });
+    }
+    return { ...updateState };
+  })();
+
+  try {
+    return await updateCheckInFlight;
+  } finally {
+    updateCheckInFlight = null;
+  }
+}
+
+async function downloadAppUpdate() {
+  if (updateState.status !== "available") {
+    throw new Error("There is no available update to download.");
+  }
+  try {
+    await autoUpdater.downloadUpdate();
+    return { ...updateState };
+  } catch (error) {
+    return publishUpdateState({
+      status: "error",
+      version: updateState.version,
+      message: error instanceof Error ? error.message : "Update download failed.",
+    });
+  }
+}
+
+function installAppUpdate() {
+  if (updateState.status !== "downloaded") {
+    throw new Error("The update has not finished downloading.");
+  }
+  autoUpdater.quitAndInstall(false, true);
+  return { ...updateState };
+}
 
 const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) {
@@ -138,6 +246,11 @@ async function refreshGoogleAccessToken(stored) {
 }
 
 function registerIpcHandlers() {
+  ipcMain.handle("supplier-ledger:update:get-status", async () => ({ ...updateState }));
+  ipcMain.handle("supplier-ledger:update:check", checkForAppUpdates);
+  ipcMain.handle("supplier-ledger:update:download", downloadAppUpdate);
+  ipcMain.handle("supplier-ledger:update:install", installAppUpdate);
+
   ipcMain.handle(
     "supplier-ledger:export-pdf",
     async (_event, { html, filename }) => {
@@ -461,12 +574,16 @@ async function startDesktopApp() {
   });
 
   await mainWindow.loadURL(`http://127.0.0.1:${result.port}/`);
+  if (app.isPackaged && process.platform === "win32") {
+    setTimeout(() => void checkForAppUpdates(), 2500).unref?.();
+  }
 }
 
 if (gotTheLock) {
   app.whenReady().then(async () => {
     try {
       registerIpcHandlers();
+      configureAutoUpdater();
       await startDesktopApp();
     } catch (error) {
       maybeStopOwnedServer();
@@ -484,11 +601,13 @@ if (gotTheLock) {
 
   app.on("before-quit", () => {
     isQuitting = true;
+    if (updateCheckTimer) clearInterval(updateCheckTimer);
     maybeStopOwnedServer();
   });
 
   app.on("window-all-closed", () => {
     isQuitting = true;
+    if (updateCheckTimer) clearInterval(updateCheckTimer);
     maybeStopOwnedServer();
     app.quit();
   });

@@ -25,6 +25,7 @@
     "@supabase/supabase-js": "^2.120.0",
     "adm-zip": "^0.6.1",
     "better-sqlite3": "^13.2.0",
+    "electron-updater": "^6.8.12",
     "lucide-react": "^1.88.0",
     "next": "^16.5.0",
     "react": "^19.3.1",
@@ -51,6 +52,13 @@
   "build": {
     "appId": "com.supplierledger.app",
     "productName": "Supplier Ledger",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "kishore0786k",
+        "repo": "Hello_audit"
+      }
+    ],
     "npmRebuild": false,
     "directories": {
       "output": "release",

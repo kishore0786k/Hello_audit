@@ -77,32 +77,81 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Portable bundle assembly failed with exit code $LASTEXITCODE" }
 
       - name: Verify installer artifact
+        id: verify-installer
         shell: pwsh
         run: |
           $packageVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
           $installerPath = "release/Supplier Ledger Setup.exe"
+          $installerBlockmapPath = "$installerPath.blockmap"
+          $updateInfoPath = "release/latest.yml"
           $applicationPath = "release/win-unpacked/Supplier Ledger.exe"
+          $updateConfigPath = "release/win-unpacked/resources/app-update.yml"
           if (!(Test-Path -LiteralPath $installerPath)) {
             throw "Missing NSIS installer: $installerPath"
           }
+          if (!(Test-Path -LiteralPath $installerBlockmapPath)) {
+            throw "Missing NSIS installer blockmap: $installerBlockmapPath"
+          }
+          if (!(Test-Path -LiteralPath $updateInfoPath)) {
+            throw "Missing Electron update metadata: $updateInfoPath"
+          }
           if (!(Test-Path -LiteralPath $applicationPath)) {
             throw "Missing unpacked x64 application: $applicationPath"
+          }
+          if (!(Test-Path -LiteralPath $updateConfigPath)) {
+            throw "Missing packaged Electron update configuration: $updateConfigPath"
           }
           $installerVersion = (Get-Item -LiteralPath $installerPath).VersionInfo.ProductVersion
           if ($installerVersion -ne $packageVersion) {
             throw "Installer version '$installerVersion' does not match package version '$packageVersion'."
           }
+          $updateInfo = Get-Content -LiteralPath $updateInfoPath -Raw
+          $metadataVersion = [regex]::Match($updateInfo, '(?m)^version:\s*([0-9A-Za-z.+-]+)\s*$')
+          if (!$metadataVersion.Success -or $metadataVersion.Groups[1].Value -ne $packageVersion) {
+            throw "Update metadata version does not match package version '$packageVersion'."
+          }
+          $updateConfig = Get-Content -LiteralPath $updateConfigPath -Raw
+          foreach ($requiredSetting in @("provider: github", "owner: kishore0786k", "repo: Hello_audit")) {
+            if ($updateConfig -notmatch "(?m)^$([regex]::Escape($requiredSetting))\s*$") {
+              throw "Packaged update configuration is missing '$requiredSetting'."
+            }
+          }
+          $updateAsset = [regex]::Match($updateInfo, '(?m)^\s*-\s+url:\s*([^\r\n]+)')
+          if (!$updateAsset.Success) {
+            throw "Update metadata does not declare an installer asset."
+          }
+          $updateAssetName = $updateAsset.Groups[1].Value.Trim().Trim('"', "'")
+          $updateAssetPath = Join-Path "release" $updateAssetName
+          $updateBlockmapPath = "$updateAssetPath.blockmap"
+          if ($updateAssetName -ne [System.IO.Path]::GetFileName($installerPath)) {
+            Copy-Item -LiteralPath $installerPath -Destination $updateAssetPath
+            Copy-Item -LiteralPath $installerBlockmapPath -Destination $updateBlockmapPath
+          } else {
+            $updateBlockmapPath = $installerBlockmapPath
+          }
+          if (!(Test-Path -LiteralPath $updateAssetPath) -or !(Test-Path -LiteralPath $updateBlockmapPath)) {
+            throw "The installer asset or blockmap referenced by update metadata was not prepared."
+          }
+          "update_asset_name=$updateAssetName" >> $env:GITHUB_OUTPUT
           Get-Item -LiteralPath $installerPath | Select-Object FullName, Length
-          Write-Host "Verified Supplier Ledger $installerVersion Windows x64 NSIS installer."
+          Write-Host "Verified Supplier Ledger $installerVersion installer and updater metadata."
 
       - name: Stage installer as a draft GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+          UPDATE_ASSET_NAME: ${{ steps.verify-installer.outputs.update_asset_name }}
         shell: pwsh
         run: |
           gh --version
-          gh release create "$env:RELEASE_TAG" "release/Supplier Ledger Setup.exe" `
+          $installerPath = "release/Supplier Ledger Setup.exe"
+          $updateAssetPath = Join-Path "release" $env:UPDATE_ASSET_NAME
+          $releaseAssets = @("$installerPath", "$installerPath.blockmap", "release/latest.yml")
+          if ($env:UPDATE_ASSET_NAME -ne [System.IO.Path]::GetFileName($installerPath)) {
+            $releaseAssets += $updateAssetPath
+            $releaseAssets += "$updateAssetPath.blockmap"
+          }
+          gh release create "$env:RELEASE_TAG" @releaseAssets `
             --repo "$env:GITHUB_REPOSITORY" `
             --title "Supplier Ledger $env:RELEASE_TAG" `
             --generate-notes `
