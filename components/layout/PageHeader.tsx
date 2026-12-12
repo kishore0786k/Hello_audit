@@ -22,9 +22,9 @@ export function PageHeader({
   const { settings } = useLedger();
 
   return (
-    <header className="mb-6 flex flex-col gap-3 border-b border-token pb-5 sm:flex-row sm:items-end sm:justify-between">
+    <header className="mb-6 flex flex-col gap-4 border-b border-token pb-6 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <p className="text-xs font-medium tracking-wide text-ink-subtle">
+        <p className="flex flex-wrap items-center gap-1.5 text-xs font-medium tracking-wide text-ink-subtle">
           {breadcrumb ? (
             <>
               {breadcrumb} <span aria-hidden="true">•</span>{" "}
@@ -37,17 +37,17 @@ export function PageHeader({
             </>
           )}
         </p>
-        <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-ink sm:text-[26px]">
+        <h1 className="mt-2 text-[28px] leading-tight font-semibold tracking-[-0.035em] text-ink sm:text-[32px]">
           {title}
         </h1>
         {subtitle ? (
-          <p className="mt-1 text-sm text-ink-muted">
+          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-muted">
             {subtitle}
           </p>
         ) : null}
       </div>
       {badge || actions ? (
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 sm:justify-end shrink-0">
           {badge}
           {actions}
         </div>

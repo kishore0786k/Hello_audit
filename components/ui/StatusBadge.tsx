@@ -6,7 +6,8 @@ export type BadgeTone =
   | "advance"
   | "pending"
   | "neutral"
-  | "planned";
+  | "planned"
+  | "danger";
 
 interface StatusBadgeProps {
   tone?: BadgeTone;
@@ -16,17 +17,19 @@ interface StatusBadgeProps {
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
   payable:
-    "border-[#D5A343]/55 bg-[#FBF4E4] text-[#855C12] dark:border-[#D5A343]/50 dark:bg-[#2B2210] dark:text-[#ECC26B]",
+    "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200",
   settled:
-    "border-[#087F68]/40 bg-[#EBF7F4] text-[#066351] dark:border-[#0D9488]/50 dark:bg-[#0B2923] dark:text-[#4CD4B5]",
+    "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200",
   advance:
-    "border-[#3157B7]/40 bg-[#EDF2FC] text-[#244394] dark:border-[#6B8EE6]/45 dark:bg-[#13244A] dark:text-[#96B4F8]",
+    "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-700 dark:bg-blue-950/40 dark:text-blue-200",
   pending:
-    "border-[#D5A343] bg-[#F7E9C9] text-[#78520E] dark:border-[#E4B65D]/70 dark:bg-[#352811] dark:text-[#F4CE7C]",
+    "border-amber-400 bg-amber-100 text-amber-900 dark:border-amber-600 dark:bg-amber-950/50 dark:text-amber-200",
   neutral:
-    "border-token bg-surface-muted text-ink dark:border-[#2B416E] dark:bg-[#182A4E] dark:text-[#E9EFF8]",
+    "border-token bg-surface-muted text-ink-muted",
   planned:
-    "border-token bg-surface-subtle text-ink-subtle dark:border-[#243861] dark:bg-[#132240] dark:text-[#8FA1BF]",
+    "border-token bg-surface-subtle text-ink-subtle",
+  danger:
+    "border-red-200 bg-red-50 text-red-800 dark:border-red-700 dark:bg-red-950/40 dark:text-red-200",
 };
 
 export function StatusBadge({
@@ -36,7 +39,7 @@ export function StatusBadge({
 }: StatusBadgeProps) {
   return (
     <span
-      className={`inline-flex items-center rounded border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${TONE_CLASSES[tone]} ${className}`}
+      className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold leading-none whitespace-nowrap ${TONE_CLASSES[tone]} ${className}`}
     >
       {children}
     </span>

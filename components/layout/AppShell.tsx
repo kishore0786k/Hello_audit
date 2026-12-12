@@ -16,9 +16,9 @@ export function AppShell({ children }: AppShellProps) {
   const { settings, syncError, clearSyncError } = useLedger();
 
   return (
-    <div className="min-h-screen bg-canvas lg:flex">
+    <div className="min-h-screen bg-canvas text-ink lg:flex">
       {/* Desktop sidebar */}
-      <aside className="hidden lg:sticky lg:top-0 lg:block lg:h-screen lg:w-60 lg:shrink-0 lg:border-r lg:border-[#1E3158] xl:w-64">
+      <aside className="hidden lg:sticky lg:top-0 lg:block lg:h-screen lg:w-64 lg:shrink-0 lg:border-r lg:border-token">
         <Sidebar />
       </aside>
 
@@ -31,11 +31,11 @@ export function AppShell({ children }: AppShellProps) {
           aria-label="Mobile navigation"
         >
           <div
-            className="fixed inset-0 bg-[#101D38]/60 dark:bg-[#050A14]/75"
+            className="fixed inset-0 bg-forest-deep/50 backdrop-blur-[2px] dark:bg-black/70"
             onClick={() => setMobileMenuOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative z-50 w-72 max-w-[85vw] border-r border-[#1E3158] bg-[#101D38] shadow-xl">
+          <div className="relative z-50 w-72 max-w-[85vw] border-r border-token bg-sidebar shadow-xl">
             <Sidebar
               onNavigate={() => setMobileMenuOpen(false)}
               onCloseMobile={() => setMobileMenuOpen(false)}
@@ -47,16 +47,16 @@ export function AppShell({ children }: AppShellProps) {
       {/* Main area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile top navigation bar */}
-        <div className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#1E3158] bg-[#101D38] px-4 text-[#F6F3EC] lg:hidden">
+        <div className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-token bg-sidebar px-4 text-ink lg:hidden">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#D5A343]/40 bg-[#17294D] text-[#D5A343]">
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-on-brand">
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-[#F6F3EC]">
+              <p className="truncate text-sm font-semibold text-ink">
                 {APP_NAME}
               </p>
-              <p className="truncate text-[11px] text-[#9FB1CF]">
+              <p className="truncate text-[11px] text-ink-subtle">
                 {settings.supplier.name}
               </p>
             </div>
@@ -66,14 +66,14 @@ export function AppShell({ children }: AppShellProps) {
             onClick={() => setMobileMenuOpen(true)}
             aria-label="Open navigation menu"
             aria-expanded={mobileMenuOpen}
-            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border border-[#243861] bg-[#162647] px-3 py-1.5 text-xs font-medium text-[#E9EFF8] hover:bg-[#1E335E]"
+            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-token bg-surface px-3 py-1.5 text-xs font-semibold text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
           >
             <Menu className="h-4 w-4" aria-hidden="true" />
             <span>Menu</span>
           </button>
         </div>
 
-        <main className="min-w-0 w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8 xl:px-10">
+        <main className="min-w-0 w-full max-w-[1560px] flex-1 px-4 py-5 sm:px-6 sm:py-7 lg:px-9 xl:px-12">
           <ElectronUpdateBanner />
           {syncError ? (
             <div

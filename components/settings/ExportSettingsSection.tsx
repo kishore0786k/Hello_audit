@@ -171,7 +171,7 @@ export function ExportSettingsSection() {
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-2 text-sm font-semibold text-ink">
                   <FileSpreadsheet
-                    className="h-4 w-4 text-[#087F68] dark:text-[#2CB598]"
+                    className="h-4 w-4 text-emerald-brand"
                     aria-hidden="true"
                   />
                   Excel compatible CSV
@@ -198,7 +198,7 @@ export function ExportSettingsSection() {
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-2 text-sm font-semibold text-ink">
                   <FileText
-                    className="h-4 w-4 text-[#3157B7] dark:text-[#96B4F8]"
+                    className="h-4 w-4 text-info"
                     aria-hidden="true"
                   />
                   Printable business report

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Paperclip } from "lucide-react";
+import { ArrowUpRight, Paperclip } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -36,120 +36,86 @@ export function RecentTransactions({
   const visibleTransactions = transactions.slice(0, RECENT_TRANSACTIONS_LIMIT);
 
   return (
-    <Card>
-      <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+    <Card className="overflow-hidden">
+      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <CardTitle>Recent Transactions</CardTitle>
+          <CardTitle>Recent transactions</CardTitle>
           <CardDescription>
-            Showing {visibleTransactions.length} of {totalCount} entries
+            {visibleTransactions.length} most recent of {totalCount} active entries
           </CardDescription>
         </div>
         <Link
           href="/transactions"
-          className="text-xs font-medium text-slate-600 underline decoration-slate-300 underline-offset-4 hover:text-slate-900 dark:text-slate-300 dark:decoration-slate-600 dark:hover:text-white"
+          className="inline-flex min-h-9 items-center gap-1.5 self-start rounded-lg px-2.5 text-xs font-semibold text-primary transition-colors hover:bg-sage-pale focus-visible:ring-2 focus-visible:ring-primary sm:self-auto"
         >
           View all transactions
+          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Link>
       </CardHeader>
 
       {visibleTransactions.length === 0 ? (
         <CardContent>
-          <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
-            No transactions recorded yet. Use Quick Transaction Entry above to
-            add an entry.
-          </p>
+          <div className="rounded-xl border border-dashed border-token bg-surface-muted/60 px-5 py-8 text-center">
+            <p className="text-sm font-semibold text-ink">No transactions yet</p>
+            <p className="mt-1 text-xs text-ink-subtle">
+              Your recent supplier payments and bills will appear here.
+            </p>
+          </div>
         </CardContent>
       ) : (
         <>
-          {/* Desktop table */}
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-token bg-surface-subtle text-[11px] font-semibold tracking-wider uppercase text-ink-subtle">
-                  <th scope="col" className="w-[120px] px-5 py-3 sm:px-6">
-                    Date
-                  </th>
-                  <th scope="col" className="min-w-[220px] px-4 py-3">
-                    Description
-                  </th>
-                  <th scope="col" className="w-[170px] px-4 py-3">
-                    Invoice Ref
-                  </th>
-                  <th scope="col" className="w-[130px] px-4 py-3 text-right">
-                    Paid
-                  </th>
-                  <th scope="col" className="w-[130px] px-4 py-3 text-right">
-                    Billed
-                  </th>
-                  <th scope="col" className="w-[155px] px-4 py-3 text-right">
-                    Resulting Balance
-                  </th>
-                  <th scope="col" className="w-[130px] px-5 py-3 text-right sm:px-6">
-                    Status
-                  </th>
+                <tr className="border-b border-token bg-surface-subtle text-[10px] font-semibold tracking-wider text-ink-subtle uppercase">
+                  <th scope="col" className="px-4 py-3 sm:px-5">Date</th>
+                  <th scope="col" className="min-w-[150px] px-3 py-3">Description</th>
+                  <th scope="col" className="px-3 py-3">Invoice Ref</th>
+                  <th scope="col" className="px-3 py-3 text-right">Paid</th>
+                  <th scope="col" className="px-3 py-3 text-right">Billed</th>
+                  <th scope="col" className="px-3 py-3 text-right">Balance</th>
+                  <th scope="col" className="px-4 py-3 text-right sm:px-5">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-token-subtle">
-                {visibleTransactions.map((tx) => {
-                  const invoiceRef = formatInvoiceReference(tx.invoiceReference);
-                  const attachmentCount = tx.attachments?.length ?? 0;
+                {visibleTransactions.map((transaction) => {
+                  const attachmentCount = transaction.attachments?.length ?? 0;
                   return (
-                    <tr
-                      key={tx.id}
-                      className="transition-colors hover:bg-surface-subtle/80"
-                    >
-                      <td className="px-5 py-4 text-[13px] whitespace-nowrap tabular-nums text-ink-muted sm:px-6">
-                        {formatDisplayDate(tx.date, dateFormat)}
+                    <tr key={transaction.id} className="transition-colors hover:bg-surface-subtle/60">
+                      <td className="px-4 py-3.5 text-xs whitespace-nowrap tabular-nums text-ink-muted sm:px-5">
+                        <time dateTime={transaction.date}>
+                          {formatDisplayDate(transaction.date, dateFormat)}
+                        </time>
                       </td>
-                      <td className="px-4 py-4">
-                        <p className="text-sm font-medium text-ink">
-                          {formatDescription(tx.description)}
+                      <td className="px-3 py-3.5">
+                        <p className="text-sm font-semibold text-ink">
+                          {formatDescription(transaction.description)}
                         </p>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                          <span>
-                            {getTransactionTypeLabel(tx.type)} • Local entry
-                          </span>
+                        <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-ink-subtle">
+                          <span>{getTransactionTypeLabel(transaction.type)}</span>
                           {attachmentCount > 0 ? (
-                            <span className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-surface-muted px-1.5 py-0.5">
                               <Paperclip className="h-3 w-3" aria-hidden="true" />
                               {attachmentCount}
                             </span>
                           ) : null}
-                        </div>
+                        </p>
                       </td>
-                      <td
-                        className={`px-4 py-4 font-mono text-xs whitespace-nowrap ${
-                          invoiceRef === "—"
-                            ? "text-slate-400 dark:text-slate-500"
-                            : "text-slate-600 dark:text-slate-300"
-                        }`}
-                      >
-                        {invoiceRef}
+                      <td className="px-3 py-3.5 font-mono text-xs text-ink-muted">
+                        {formatInvoiceReference(transaction.invoiceReference)}
                       </td>
-                      <td
-                        className={`px-4 py-4 text-right text-[13px] whitespace-nowrap tabular-nums ${
-                          tx.paidPaise > 0
-                            ? "font-medium text-slate-800 dark:text-slate-200"
-                            : "text-slate-400 dark:text-slate-500"
-                        }`}
-                      >
-                        {tx.paidPaise > 0 ? formatINR(tx.paidPaise) : "—"}
+                      <td className="px-3 py-3.5 text-right text-xs whitespace-nowrap tabular-nums text-ink">
+                        {transaction.paidPaise > 0 ? formatINR(transaction.paidPaise) : "—"}
                       </td>
-                      <td
-                        className={`px-4 py-4 text-right text-[13px] whitespace-nowrap tabular-nums ${
-                          tx.billedPaise > 0
-                            ? "font-medium text-slate-800 dark:text-slate-200"
-                            : "text-slate-400 dark:text-slate-500"
-                        }`}
-                      >
-                        {tx.billedPaise > 0 ? formatINR(tx.billedPaise) : "—"}
+                      <td className="px-3 py-3.5 text-right text-xs whitespace-nowrap tabular-nums text-ink">
+                        {transaction.billedPaise > 0 ? formatINR(transaction.billedPaise) : "—"}
                       </td>
-                      <td className="px-4 py-4 text-right text-[13px] font-semibold whitespace-nowrap tabular-nums text-slate-900 dark:text-slate-100">
-                        {formatINR(tx.resultingOutstandingPaise)}
+                      <td className="px-3 py-3.5 text-right text-xs font-semibold whitespace-nowrap tabular-nums text-primary">
+                        {formatINR(transaction.resultingOutstandingPaise)}
                       </td>
-                      <td className="px-5 py-4 text-right whitespace-nowrap sm:px-6">
-                        <StatusBadge tone={tx.resultingStatus}>
-                          {getBalanceStatusLabel(tx.resultingStatus)}
+                      <td className="px-4 py-3.5 text-right whitespace-nowrap sm:px-5">
+                        <StatusBadge tone={transaction.resultingStatus}>
+                          {getBalanceStatusLabel(transaction.resultingStatus)}
                         </StatusBadge>
                       </td>
                     </tr>
@@ -159,72 +125,65 @@ export function RecentTransactions({
             </table>
           </div>
 
-          {/* Mobile card list */}
-          <ul className="divide-y divide-slate-100 md:hidden dark:divide-slate-700/80">
-            {visibleTransactions.map((tx) => (
-              <li key={tx.id} className="space-y-3 px-4 py-4">
-                <div className="flex items-start justify-between gap-2.5">
-                  <div className="min-w-0">
-                    <p className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                      {formatDisplayDate(tx.date, dateFormat)} •{" "}
-                      {getTransactionTypeLabel(tx.type)}
-                    </p>
-                    <p className="mt-1 text-sm font-medium text-slate-900 dark:text-slate-100">
-                      {formatDescription(tx.description)}
-                    </p>
-                  </div>
-                  <StatusBadge tone={tx.resultingStatus}>
-                    {getBalanceStatusLabel(tx.resultingStatus)}
-                  </StatusBadge>
-                </div>
+          <ul className="divide-y divide-token-subtle md:hidden">
+            {visibleTransactions.map((transaction) => {
+              const invoiceReference = formatInvoiceReference(
+                transaction.invoiceReference
+              );
+              const attachmentCount = transaction.attachments?.length ?? 0;
 
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Invoice Ref:{" "}
-                  <span className="font-mono text-slate-700 dark:text-slate-200">
-                    {formatInvoiceReference(tx.invoiceReference)}
-                  </span>
-                </p>
+              return (
+                <li key={transaction.id} className="px-5 py-4 transition-colors hover:bg-surface-subtle/60 sm:px-6">
+                  <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-subtle">
+                        <time dateTime={transaction.date} className="font-medium tabular-nums text-ink-muted">
+                          {formatDisplayDate(transaction.date, dateFormat)}
+                        </time>
+                        <span aria-hidden="true" className="text-ink-faint">·</span>
+                        <span>{getTransactionTypeLabel(transaction.type)}</span>
+                        {attachmentCount > 0 ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-surface-muted px-2 py-0.5 text-[11px] font-medium text-ink-muted">
+                            <Paperclip className="h-3 w-3" aria-hidden="true" />
+                            {attachmentCount} {attachmentCount === 1 ? "file" : "files"}
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="mt-1.5 break-words text-sm font-semibold text-ink">
+                        {formatDescription(transaction.description)}
+                      </p>
+                      <p className="mt-1 truncate text-xs text-ink-subtle">
+                        Invoice <span className="font-mono text-ink-muted">{invoiceReference}</span>
+                      </p>
+                    </div>
+                    <StatusBadge tone={transaction.resultingStatus}>
+                      {getBalanceStatusLabel(transaction.resultingStatus)}
+                    </StatusBadge>
+                  </div>
 
-                <div className="grid grid-cols-3 gap-2 rounded-md border border-slate-100 bg-slate-50 p-3 text-xs dark:border-slate-700 dark:bg-slate-900/60">
-                  <div>
-                    <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                      Paid
-                    </p>
-                    <p
-                      className={`mt-0.5 text-[13px] font-medium tabular-nums ${
-                        tx.paidPaise > 0
-                          ? "text-slate-800 dark:text-slate-200"
-                          : "text-slate-400 dark:text-slate-500"
-                      }`}
-                    >
-                      {tx.paidPaise > 0 ? formatINR(tx.paidPaise) : "—"}
-                    </p>
+                  <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-surface-muted/75 px-3 py-2.5 sm:max-w-[680px] sm:px-4">
+                    <div>
+                      <p className="text-[10px] font-semibold tracking-wide text-ink-subtle uppercase">Paid</p>
+                      <p className="mt-0.5 text-xs font-semibold tabular-nums text-ink">
+                        {transaction.paidPaise > 0 ? formatINR(transaction.paidPaise) : "—"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-semibold tracking-wide text-ink-subtle uppercase">Billed</p>
+                      <p className="mt-0.5 text-xs font-semibold tabular-nums text-ink">
+                        {transaction.billedPaise > 0 ? formatINR(transaction.billedPaise) : "—"}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[10px] font-semibold tracking-wide text-ink-subtle uppercase">Balance</p>
+                      <p className="mt-0.5 text-xs font-semibold tabular-nums text-primary">
+                        {formatINR(transaction.resultingOutstandingPaise)}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                      Billed
-                    </p>
-                    <p
-                      className={`mt-0.5 text-[13px] font-medium tabular-nums ${
-                        tx.billedPaise > 0
-                          ? "text-slate-800 dark:text-slate-200"
-                          : "text-slate-400 dark:text-slate-500"
-                      }`}
-                    >
-                      {tx.billedPaise > 0 ? formatINR(tx.billedPaise) : "—"}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                      Payable
-                    </p>
-                    <p className="mt-0.5 text-[13px] font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-                      {formatINR(tx.resultingOutstandingPaise)}
-                    </p>
-                  </div>
-                </div>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         </>
       )}

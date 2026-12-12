@@ -34,16 +34,22 @@ export function NavigationItem({ item, onNavigate }: NavigationItemProps) {
       href={item.href}
       onClick={onNavigate}
       aria-current={isActive ? "page" : undefined}
-      className={`flex items-center justify-between gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+      className={`group relative flex min-h-11 items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
         isActive
-          ? "border-l-2 border-[#D5A343] bg-[#1B2F56] text-white"
-          : "text-[#B6C5DE] hover:bg-[#17284A] hover:text-white"
+          ? "bg-sage text-primary-strong dark:text-ink"
+          : "text-ink-muted hover:bg-surface hover:text-ink"
       }`}
     >
+      {isActive ? (
+        <span
+          aria-hidden="true"
+          className="absolute inset-y-2.5 left-0 w-[3px] rounded-full bg-primary"
+        />
+      ) : null}
       <span className="flex min-w-0 items-center gap-2.5">
         <Icon
           className={`h-4 w-4 shrink-0 ${
-            isActive ? "text-[#D5A343]" : "text-[#8FA1BF]"
+            isActive ? "text-primary" : "text-ink-faint group-hover:text-primary"
           }`}
           aria-hidden="true"
         />

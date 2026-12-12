@@ -178,7 +178,7 @@ export function SettingsView({ appVersion }: SettingsViewProps) {
                     }}
                     className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm font-medium transition-colors ${
                       isActive
-                        ? "bg-[#101D38] text-white dark:bg-[#3157B7] dark:text-white"
+                        ? "bg-sage text-primary-strong dark:text-ink"
                         : "text-ink-muted hover:bg-surface-muted hover:text-ink"
                     }`}
                   >
@@ -186,7 +186,7 @@ export function SettingsView({ appVersion }: SettingsViewProps) {
                       <Icon
                         className={`h-4 w-4 shrink-0 ${
                           isActive
-                            ? "text-[#D5A343] dark:text-white"
+                            ? "text-primary"
                             : "text-ink-subtle"
                         }`}
                         aria-hidden="true"
@@ -198,7 +198,7 @@ export function SettingsView({ appVersion }: SettingsViewProps) {
                         tone={isActive ? "neutral" : "planned"}
                         className={
                           isActive
-                            ? "border-[#D5A343]/40 bg-[#D5A343]/15 text-[#F5D68E] dark:border-white/30 dark:bg-white/15 dark:text-white"
+                            ? "border-gold/40 bg-gold/15 text-ink dark:border-gold/40 dark:bg-gold/15"
                             : "text-[11px]"
                         }
                       >

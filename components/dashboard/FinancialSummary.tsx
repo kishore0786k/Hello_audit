@@ -19,72 +19,60 @@ export function FinancialSummary({ summary }: FinancialSummaryProps) {
   );
 
   return (
-    <section aria-label="Financial overview" className="space-y-3">
-      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
-        {/* Primary Hero Metric: Supplier Credit Balance */}
-        <div className="flex flex-col justify-between rounded-lg border border-[#1E3158] border-t-2 border-t-[#D5A343] bg-[#101D38] p-5 text-[#F6F3EC] shadow-xs sm:p-6 lg:col-span-5 dark:border-[#243861] dark:border-t-[#E4B65D] dark:bg-[#142446]">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-[11px] font-semibold tracking-wider text-[#C7D3E6] uppercase">
-                  Supplier Credit Balance
-                </p>
-                <StatusBadge
-                  tone={summary.outstandingStatus}
-                  className="shadow-none"
-                >
-                  {statusLabel}
-                </StatusBadge>
-              </div>
-              <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums text-white sm:text-[34px]">
-                {formatINR(summary.outstandingPayablePaise)}
+    <section aria-label="Financial overview" className="grid gap-4 lg:grid-cols-5">
+      <div className="flex min-h-[176px] flex-col justify-between rounded-2xl border border-forest-deep bg-forest-deep p-5 text-on-brand shadow-card sm:p-6 lg:col-span-2">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-[11px] font-semibold tracking-[0.14em] text-white/75 uppercase">
+                Supplier Credit Balance
               </p>
+              <StatusBadge tone={summary.outstandingStatus} className="shadow-none">
+                {statusLabel}
+              </StatusBadge>
             </div>
-            <div
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[#D5A343]/40 bg-[#17294D] text-[#D5A343]"
-              aria-hidden="true"
-            >
-              <Wallet className="h-4 w-4" />
-            </div>
+            <p className="mt-4 break-words text-[clamp(1.55rem,3vw,2.15rem)] leading-tight font-semibold tracking-[-0.035em] tabular-nums text-white">
+              {formatINR(summary.outstandingPayablePaise)}
+            </p>
+            <p className="mt-2 text-sm text-white/80">{interpretation}</p>
           </div>
-
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#1E3158] pt-3 text-xs text-[#C7D3E6] dark:border-[#243861]">
-            <span>{interpretation}</span>
-            <span className="text-[11px] text-[#9FB1CF]">
-              Formula: Opening ₹0.00 + Paid − Billed
-            </span>
+          <div
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-gold"
+            aria-hidden="true"
+          >
+            <Wallet className="h-5 w-5" />
           </div>
         </div>
+        <p className="mt-5 border-t border-white/15 pt-3 text-xs text-white/65">
+          Running balance · Opening ₹0.00 + Paid − Billed
+        </p>
+      </div>
 
-        {/* Secondary Metrics */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:col-span-7">
-          <SummaryCard
-            tone="sapphire"
-            label="Total Billed"
-            value={formatINR(summary.totalBilledPaise)}
-            description="Cumulative supplier invoices"
-            icon={<ArrowUpRight className="h-4 w-4" />}
-            className="flex flex-col justify-between"
-          />
-
-          <SummaryCard
-            tone="emerald"
-            label="Total Paid"
-            value={formatINR(summary.totalPaidPaise)}
-            description="Cumulative payments made"
-            icon={<ArrowDownLeft className="h-4 w-4" />}
-            className="flex flex-col justify-between"
-          />
-
-          <SummaryCard
-            tone="teal"
-            label="Transactions"
-            value={String(summary.transactionCount)}
-            description="Active ledger entries"
-            icon={<ListChecks className="h-4 w-4" />}
-            className="flex flex-col justify-between"
-          />
-        </div>
+      <div className="grid gap-4 sm:grid-cols-3 lg:col-span-3">
+        <SummaryCard
+          tone="sapphire"
+          label="Total Billed"
+          value={formatINR(summary.totalBilledPaise)}
+          description="Supplier invoices"
+          icon={<ArrowUpRight className="h-[18px] w-[18px]" />}
+          className="min-h-[176px]"
+        />
+        <SummaryCard
+          tone="emerald"
+          label="Total Paid"
+          value={formatINR(summary.totalPaidPaise)}
+          description="Payments made"
+          icon={<ArrowDownLeft className="h-[18px] w-[18px]" />}
+          className="min-h-[176px]"
+        />
+        <SummaryCard
+          tone="teal"
+          label="Active Transactions"
+          value={String(summary.transactionCount)}
+          description="Confirmed ledger entries"
+          icon={<ListChecks className="h-[18px] w-[18px]" />}
+          className="min-h-[176px]"
+        />
       </div>
     </section>
   );

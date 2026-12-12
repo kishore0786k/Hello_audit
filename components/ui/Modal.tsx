@@ -43,14 +43,14 @@ export function Modal({
       aria-labelledby="modal-title"
     >
       <div
-        className="fixed inset-0 bg-[#101D38]/55 dark:bg-[#050A14]/75"
+        className="fixed inset-0 bg-forest-deep/45 backdrop-blur-[2px] dark:bg-black/70"
         onClick={onClose}
         aria-hidden="true"
       />
       <div
-        className={`relative z-10 max-h-[90vh] w-full overflow-y-auto rounded-lg border border-token bg-surface shadow-xl ${maxWidthClass}`}
+        className={`relative z-10 max-h-[90vh] w-full overflow-y-auto rounded-2xl border border-token bg-elevated shadow-2xl ${maxWidthClass}`}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-token-subtle px-5 py-4 sm:px-6">
+        <div className="flex items-start justify-between gap-4 border-b border-token-subtle px-5 py-4.5 sm:px-6">
           <div>
             <h2
               id="modal-title"
@@ -68,7 +68,7 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-subtle transition-colors hover:bg-surface-muted hover:text-ink"
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-subtle transition-colors hover:bg-surface-muted hover:text-ink"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>

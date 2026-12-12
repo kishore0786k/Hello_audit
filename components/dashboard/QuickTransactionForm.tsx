@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { CheckCircle2, Lock } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CheckCircle2, Lock } from "lucide-react";
 import { InvoiceAttachmentField } from "@/components/attachments/InvoiceAttachmentField";
 import { Button } from "@/components/ui/Button";
 import {
@@ -30,6 +30,19 @@ import type {
   TransactionRecordInput,
 } from "@/types/ledger";
 
+type QuickEntryKind = "payment" | "billing" | "combined";
+
+const ENTRY_TYPES: {
+  value: QuickEntryKind;
+  label: string;
+  description: string;
+  icon: typeof ArrowDownLeft;
+}[] = [
+  { value: "payment", label: "Payment", description: "Paid to supplier", icon: ArrowDownLeft },
+  { value: "billing", label: "Supplier bill", description: "Invoice received", icon: ArrowUpRight },
+  { value: "combined", label: "Combined Entry", description: "Payment and bill", icon: ArrowLeftRight },
+];
+
 interface QuickTransactionFormProps {
   existingTransactions: readonly TransactionRecordInput[];
   onAddTransaction: (entry: {
@@ -51,12 +64,25 @@ export function QuickTransactionForm({
   const [invoiceReference, setInvoiceReference] = useState("");
   const [paidAmount, setPaidAmount] = useState("0");
   const [billedAmount, setBilledAmount] = useState("0");
+  const [entryKind, setEntryKind] = useState<QuickEntryKind>("combined");
   const [attachments, setAttachments] = useState<InvoiceAttachment[]>([]);
   const [errors, setErrors] = useState<TransactionValidationErrors>({});
   const [confirmation, setConfirmation] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitGuardRef = useRef(false);
+  const submitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const parsedPaid = parseAmountInputToPaise(paidAmount);
-  const parsedBilled = parseAmountInputToPaise(billedAmount);
+  useEffect(
+    () => () => {
+      if (submitTimerRef.current) clearTimeout(submitTimerRef.current);
+    },
+    []
+  );
+
+  const effectivePaidAmount = entryKind === "billing" ? "0" : paidAmount;
+  const effectiveBilledAmount = entryKind === "payment" ? "0" : billedAmount;
+  const parsedPaid = parseAmountInputToPaise(effectivePaidAmount);
+  const parsedBilled = parseAmountInputToPaise(effectiveBilledAmount);
 
   const hasValidPreviewAmounts = parsedPaid !== null && parsedBilled !== null;
 
@@ -85,6 +111,7 @@ export function QuickTransactionForm({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitGuardRef.current) return;
     setConfirmation(null);
 
     const {
@@ -95,8 +122,8 @@ export function QuickTransactionForm({
     } = validateTransactionEntryInput({
       date,
       description,
-      paidAmountRaw: paidAmount,
-      billedAmountRaw: billedAmount,
+      paidAmountRaw: effectivePaidAmount,
+      billedAmountRaw: effectiveBilledAmount,
     });
 
     if (Object.keys(nextErrors).length > 0) {
@@ -104,6 +131,8 @@ export function QuickTransactionForm({
       return;
     }
 
+    submitGuardRef.current = true;
+    setIsSubmitting(true);
     onAddTransaction({
       date,
       description: trimmedDescription,
@@ -119,7 +148,12 @@ export function QuickTransactionForm({
     setBilledAmount("0");
     setAttachments([]);
     setErrors({});
-    setConfirmation("Transaction added to local preview ledger.");
+    setConfirmation("Transaction added. Running balances updated.");
+    submitTimerRef.current = setTimeout(() => {
+      submitGuardRef.current = false;
+      setIsSubmitting(false);
+      submitTimerRef.current = null;
+    }, 700);
   }
 
   const netChangePaise =
@@ -127,28 +161,64 @@ export function QuickTransactionForm({
 
   return (
     <Card>
-      <CardHeader className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+      <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <CardTitle>Quick Transaction Entry</CardTitle>
+          <CardTitle>Quick transaction entry</CardTitle>
           <CardDescription>
-            Record a payment, supplier bill, or combined entry into the preview
-            ledger.
+            Record a supplier payment or bill. The balance preview uses the ledger calculation.
           </CardDescription>
         </div>
-        <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
-          Live calculation preview
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-ink-subtle">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+          Live balance preview
         </span>
       </CardHeader>
 
       <CardContent>
         <form onSubmit={handleSubmit} noValidate>
+          <fieldset className="mb-6 space-y-2.5">
+            <legend className="text-[11px] font-semibold tracking-[0.12em] text-ink-muted uppercase">
+              Transaction type
+            </legend>
+            <div role="group" aria-label="Transaction type" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {ENTRY_TYPES.map(({ value, label, description: typeDescription, icon: Icon }) => {
+                const selected = entryKind === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setEntryKind(value);
+                      setConfirmation(null);
+                      setErrors({});
+                    }}
+                    className={`flex min-h-[58px] items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
+                      selected
+                        ? "border-primary/40 bg-sage-pale text-primary-strong ring-1 ring-primary/20 dark:text-ink"
+                        : "border-token bg-surface text-ink-muted hover:bg-surface-muted"
+                    }`}
+                  >
+                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${selected ? "bg-primary text-on-brand" : "bg-surface-muted text-ink-subtle"}`}>
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-xs font-semibold">{label}</span>
+                      <span className="mt-0.5 block truncate text-[11px] text-ink-subtle">{typeDescription}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {/* Left Workspace: Transaction Details + Invoice Information */}
             <div className="space-y-5 lg:col-span-7">
               {/* Group 1: Transaction Details */}
               <fieldset className="space-y-3.5">
-                <legend className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
-                  1. Transaction Details
+                <legend className="text-[11px] font-semibold tracking-[0.12em] text-ink-muted uppercase">
+                  Transaction details
                 </legend>
 
                 <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-12">
@@ -207,8 +277,8 @@ export function QuickTransactionForm({
 
               {/* Group 2: Invoice Information */}
               <fieldset className="space-y-3 border-t border-slate-100 pt-4 dark:border-slate-700/80">
-                <legend className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
-                  2. Invoice Information
+                <legend className="text-[11px] font-semibold tracking-[0.12em] text-ink-muted uppercase">
+                  Invoice information
                 </legend>
 
                 <FormField
@@ -235,17 +305,17 @@ export function QuickTransactionForm({
             </div>
 
             {/* Right Workspace: Financial Details + Live Preview + Submit */}
-            <div className="flex flex-col justify-between space-y-4 rounded-lg border border-token bg-surface-subtle p-4 sm:p-5 lg:col-span-5">
+            <div className="flex flex-col justify-between space-y-4 rounded-2xl border border-token bg-surface-muted/70 p-4 sm:p-5 lg:col-span-5">
               <fieldset className="space-y-3.5">
-                <legend className="text-[11px] font-semibold tracking-wider text-ink-subtle uppercase">
-                  3. Financial Details
+                <legend className="text-[11px] font-semibold tracking-[0.12em] text-ink-muted uppercase">
+                  Amounts in INR
                 </legend>
 
-                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-                  <FormField
+                <div className={`grid grid-cols-1 gap-3.5 ${entryKind === "combined" ? "sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2" : ""}`}>
+                  {entryKind !== "billing" ? <FormField
                     id="tx-paid"
-                    label="Paid"
-                    hint="INR"
+                    label="Paid to supplier"
+                    hint="Payment"
                     error={errors.paidAmount}
                   >
                     <Input
@@ -273,12 +343,12 @@ export function QuickTransactionForm({
                         }
                       }}
                     />
-                  </FormField>
+                  </FormField> : null}
 
-                  <FormField
+                  {entryKind !== "payment" ? <FormField
                     id="tx-billed"
-                    label="Billed"
-                    hint="INR"
+                    label="Supplier bill"
+                    hint="Invoice amount"
                     error={errors.billedAmount}
                   >
                     <Input
@@ -308,7 +378,7 @@ export function QuickTransactionForm({
                         }
                       }}
                     />
-                  </FormField>
+                  </FormField> : null}
                 </div>
 
                 {errors.amountPair ? (
@@ -324,7 +394,7 @@ export function QuickTransactionForm({
               {/* Read-only Live Calculated Supplier Credit Balance Preview */}
               <div
                 aria-live="polite"
-                className="rounded-md border border-token bg-surface p-3.5"
+                className="rounded-xl border border-token bg-surface p-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted">
@@ -332,7 +402,7 @@ export function QuickTransactionForm({
                       className="h-3.5 w-3.5 text-ink-subtle"
                       aria-hidden="true"
                     />
-                    Projected Supplier Credit Balance
+                    Projected supplier credit balance
                   </span>
                   {previewSummary ? (
                     <StatusBadge
@@ -349,7 +419,7 @@ export function QuickTransactionForm({
 
                 {previewSummary && netChangePaise !== null ? (
                   <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
-                    <p className="text-xl font-semibold tracking-tight tabular-nums text-ink">
+                    <p className="text-2xl font-semibold tracking-tight tabular-nums text-primary">
                       {formatINR(previewSummary.outstandingPayablePaise)}
                     </p>
                     <p className="text-xs tabular-nums text-ink-subtle">
@@ -388,8 +458,8 @@ export function QuickTransactionForm({
                 </div>
               ) : null}
 
-              <Button type="submit" className="h-10 w-full">
-                Add Entry to Ledger
+              <Button type="submit" disabled={isSubmitting} className="h-11 w-full">
+                {isSubmitting ? "Saving transaction…" : "Add Entry to Ledger"}
               </Button>
             </div>
           </div>

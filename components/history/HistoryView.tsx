@@ -95,15 +95,15 @@ export function HistoryView() {
           onClick={() => setActiveTab("activity")}
           className={`inline-flex cursor-pointer items-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium transition-colors ${
             activeTab === "activity"
-              ? "bg-[#101D38] text-white dark:bg-[#3157B7] dark:text-white"
-              : "text-ink-muted hover:text-ink"
+              ? "bg-primary text-on-brand shadow-sm"
+              : "text-ink-muted hover:bg-surface-muted hover:text-ink"
           }`}
         >
           <span>Activity History</span>
           <span
             className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${
               activeTab === "activity"
-                ? "bg-[#D5A343]/20 text-[#F5D68E] dark:bg-white/20 dark:text-white"
+                ? "bg-white/15 text-on-brand"
                 : "bg-surface-muted text-ink-muted"
             }`}
           >
@@ -118,15 +118,15 @@ export function HistoryView() {
           onClick={() => setActiveTab("recycle_bin")}
           className={`inline-flex cursor-pointer items-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium transition-colors ${
             activeTab === "recycle_bin"
-              ? "bg-[#101D38] text-white dark:bg-[#3157B7] dark:text-white"
-              : "text-ink-muted hover:text-ink"
+              ? "bg-primary text-on-brand shadow-sm"
+              : "text-ink-muted hover:bg-surface-muted hover:text-ink"
           }`}
         >
           <span>Recycle Bin</span>
           <span
             className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${
               activeTab === "recycle_bin"
-                ? "bg-[#D5A343]/20 text-[#F5D68E] dark:bg-white/20 dark:text-white"
+                ? "bg-white/15 text-on-brand"
                 : "bg-surface-muted text-ink-muted"
             }`}
           >

@@ -42,7 +42,7 @@ export function SummaryCard({
     <Card
       className={`${
         prominent
-          ? "border-[#101D38]/25 bg-surface ring-1 ring-[#101D38]/8 dark:border-[#D5A343]/40 dark:ring-[#D5A343]/15"
+          ? "border-primary/25 bg-surface ring-1 ring-primary/10"
           : CARD_TONE_CLASSES[tone]
       } ${className}`}
     >
@@ -61,7 +61,7 @@ export function SummaryCard({
             </div>
             <p
               className={`mt-2 font-semibold tracking-tight tabular-nums text-ink ${
-                prominent ? "text-3xl sm:text-[32px]" : "text-xl sm:text-2xl"
+                prominent ? "text-[clamp(1.5rem,2.2vw,2rem)]" : "text-xl sm:text-2xl"
               }`}
             >
               {value}
@@ -71,7 +71,7 @@ export function SummaryCard({
             <div
               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md border ${
                 prominent
-                  ? "border-[#101D38] bg-[#101D38] text-[#F6F3EC] dark:border-[#3157B7] dark:bg-[#3157B7] dark:text-white"
+                  ? "border-primary bg-primary text-on-brand"
                   : ICON_TONE_CLASSES[tone]
               }`}
               aria-hidden="true"

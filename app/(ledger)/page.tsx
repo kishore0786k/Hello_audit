@@ -1,22 +1,16 @@
 import { DashboardView } from "@/components/dashboard/DashboardView";
+import { DashboardSyncStatus } from "@/components/dashboard/DashboardSyncStatus";
 import { DashboardThemeToggle } from "@/components/dashboard/DashboardThemeToggle";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { StatusBadge } from "@/components/ui/StatusBadge";
-import { isCloudMode } from "@/lib/supabase/server";
 
 export default function DashboardPage() {
-  const cloudMode = isCloudMode();
-
   return (
     <div>
       <PageHeader
+        breadcrumb="Overview"
         title="Dashboard"
         subtitle="Monitor supplier billing, payments, and current payable position."
-        badge={
-          <StatusBadge tone="neutral">
-            {cloudMode ? "Supabase Cloud" : "Persistent SQLite"}
-          </StatusBadge>
-        }
+        badge={<DashboardSyncStatus />}
         actions={<DashboardThemeToggle />}
       />
       <DashboardView />
