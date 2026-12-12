@@ -13,6 +13,7 @@ interface StatusBadgeProps {
   tone?: BadgeTone;
   children: ReactNode;
   className?: string;
+  title?: string;
 }
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
@@ -36,9 +37,11 @@ export function StatusBadge({
   tone = "neutral",
   children,
   className = "",
+  title,
 }: StatusBadgeProps) {
   return (
     <span
+      title={title}
       className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold leading-none whitespace-nowrap ${TONE_CLASSES[tone]} ${className}`}
     >
       {children}
