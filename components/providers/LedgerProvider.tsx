@@ -36,6 +36,7 @@ import type {
 } from "@/types/settings";
 
 interface LedgerContextValue {
+  storageMode: "cloud" | "sqlite";
   records: readonly TransactionRecordInput[];
   ledger: {
     transactionsNewestFirst: LedgerTransaction[];
@@ -83,9 +84,11 @@ const LedgerContext = createContext<LedgerContextValue | null>(null);
 export function LedgerProvider({
   children,
   initialState,
+  storageMode = "sqlite",
 }: {
   children: ReactNode;
   initialState?: LedgerBootstrapState;
+  storageMode?: "cloud" | "sqlite";
 }) {
   const persistToServer = Boolean(initialState);
   const [records, setRecords] = useState<TransactionRecordInput[]>(
@@ -525,6 +528,7 @@ export function LedgerProvider({
   return (
     <LedgerContext.Provider
       value={{
+        storageMode,
         records,
         ledger,
         activeRecords,

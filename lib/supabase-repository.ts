@@ -5,7 +5,6 @@ import { sortAuditEventsNewestFirst } from "@/lib/audit";
 import { MAX_ENTRY_PAISE } from "@/lib/finance";
 import { isValidISODate } from "@/lib/formatters";
 import type { LedgerBootstrapState } from "@/lib/ledger-repository";
-import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import type { AuditEvent, AuditEventType, AuditFieldChange } from "@/types/audit";
 import type {
   AllowedAttachmentMimeType,
@@ -258,8 +257,7 @@ async function attachPendingFilesToTransaction(
       att.mimeType
     );
 
-    const adminStorage = createSupabaseAdminClient().storage;
-    const { error: moveError } = await adminStorage
+    const { error: moveError } = await supabase.storage
       .from(CLOUD_ATTACHMENTS_BUCKET)
       .move(pendingPath, finalPath);
 
@@ -398,8 +396,7 @@ export async function updateCloudTransaction(
       if (delErr) {
         throw new Error(`Failed to remove attachment: ${delErr.message}`);
       }
-      const adminStorage = createSupabaseAdminClient().storage;
-      await adminStorage
+      await supabase.storage
         .from(CLOUD_ATTACHMENTS_BUCKET)
         .remove(removed.map((r) => r.storage_path));
     }

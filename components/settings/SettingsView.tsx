@@ -61,6 +61,7 @@ const SETTINGS_SECTIONS: {
 
 export function SettingsView({ appVersion }: SettingsViewProps) {
   const {
+    storageMode,
     settings,
     updateDateFormat,
     updateTheme,
@@ -73,14 +74,14 @@ export function SettingsView({ appVersion }: SettingsViewProps) {
 
   function handleSaveDateFormat(dateFormat: DateFormatOption) {
     updateDateFormat(dateFormat);
-    setFeedback(`Display date format updated to ${dateFormat} (in-memory).`);
+    setFeedback(`Display date format updated to ${dateFormat}.`);
   }
 
   function handleSelectTheme(theme: ThemeOption) {
     if (theme === settings.appearance.theme) return;
     updateTheme(theme);
     setFeedback(
-      `Appearance updated to ${theme === "dark" ? "Dark" : "Light"} Theme (in-memory).`
+      `Appearance updated to ${theme === "dark" ? "Dark" : "Light"} Theme.`
     );
   }
 
@@ -90,7 +91,7 @@ export function SettingsView({ appVersion }: SettingsViewProps) {
   ) {
     updateSupplierAndBusiness(supplier, business);
     setFeedback(
-      "Supplier and business details updated across the application shell (in-memory)."
+      "Supplier and business details updated across the application shell."
     );
   }
 
@@ -100,7 +101,11 @@ export function SettingsView({ appVersion }: SettingsViewProps) {
         breadcrumb={`${APP_NAME} / Settings`}
         title="Settings"
         subtitle="Manage supplier information, business details, application preferences and data-management options."
-        badge={<StatusBadge tone="neutral">Local Session</StatusBadge>}
+        badge={
+          <StatusBadge tone="neutral">
+            {storageMode === "cloud" ? "Supabase Cloud" : "Persistent SQLite"}
+          </StatusBadge>
+        }
       />
 
       {feedback ? (
@@ -238,7 +243,10 @@ export function SettingsView({ appVersion }: SettingsViewProps) {
           {activeSection === "export" ? <ExportSettingsSection /> : null}
 
           {activeSection === "about" ? (
-            <AboutSettingsSection appVersion={appVersion} />
+            <AboutSettingsSection
+              appVersion={appVersion}
+              storageMode={storageMode}
+            />
           ) : null}
         </div>
       </div>

@@ -16,6 +16,7 @@ type HistoryTab = "activity" | "recycle_bin";
 
 export function HistoryView() {
   const {
+    storageMode,
     records,
     deletedRecords,
     auditEventsNewestFirst,
@@ -51,7 +52,11 @@ export function HistoryView() {
         breadcrumb={`${APP_NAME} / History`}
         title="History"
         subtitle="Review transaction changes, audit records and deleted transactions."
-        badge={<StatusBadge tone="neutral">Local Session</StatusBadge>}
+        badge={
+          <StatusBadge tone="neutral">
+            {storageMode === "cloud" ? "Supabase Cloud" : "Persistent SQLite"}
+          </StatusBadge>
+        }
       />
 
       {feedback ? (

@@ -20,7 +20,7 @@ export default async function DashboardPage() {
         subtitle="Monitor supplier billing, payments, and current payable position."
         badge={
           <StatusBadge tone="neutral">
-            {cloudMode ? "Cloud Synced" : "Local Session"}
+            {cloudMode ? "Supabase Cloud" : "Persistent SQLite"}
           </StatusBadge>
         }
       />

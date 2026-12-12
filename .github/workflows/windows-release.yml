@@ -58,8 +58,17 @@ jobs:
           npm test
 
       - name: Build Windows x64 installer
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
         shell: pwsh
         run: |
+          if ([string]::IsNullOrWhiteSpace($env:NEXT_PUBLIC_SUPABASE_URL)) {
+            throw "Set the GitHub repository variable NEXT_PUBLIC_SUPABASE_URL before building the desktop release."
+          }
+          if ([string]::IsNullOrWhiteSpace($env:NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)) {
+            throw "Set the GitHub repository variable NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY before building the desktop release."
+          }
           npm run electron:prepare
           if ($LASTEXITCODE -ne 0) { throw "electron:prepare failed with exit code $LASTEXITCODE" }
           npx electron-builder --win --x64 --publish never

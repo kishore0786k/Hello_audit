@@ -30,6 +30,7 @@ const DEFAULT_FILTERS: TransactionFilters = {
 
 export function TransactionsView() {
   const {
+    storageMode,
     ledger,
     activeRecords,
     deletedRecords,
@@ -101,7 +102,11 @@ export function TransactionsView() {
         breadcrumb={`${APP_NAME} / Transactions`}
         title="Transactions"
         subtitle="Manage supplier bills, payments, invoice references, and running balances."
-        badge={<StatusBadge tone="neutral">Local Session</StatusBadge>}
+        badge={
+          <StatusBadge tone="neutral">
+            {storageMode === "cloud" ? "Supabase Cloud" : "Persistent SQLite"}
+          </StatusBadge>
+        }
         actions={
           <Button
             title="Add a new supplier transaction"

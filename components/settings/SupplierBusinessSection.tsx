@@ -117,7 +117,7 @@ export function SupplierBusinessSection({
             <CardTitle>Supplier &amp; Business Information</CardTitle>
             <CardDescription>
               Edit tracked supplier details and your optional distributor
-              business profile (in-memory only; resets on reload).
+              business profile. Updates are saved with the active ledger storage.
             </CardDescription>
           </div>
           <StatusBadge tone="settled">Available Now</StatusBadge>

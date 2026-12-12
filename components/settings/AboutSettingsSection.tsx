@@ -11,10 +11,12 @@ import { APP_NAME } from "@/constants/ledger";
 
 interface AboutSettingsSectionProps {
   appVersion: string;
+  storageMode: "cloud" | "sqlite";
 }
 
 export function AboutSettingsSection({
   appVersion,
+  storageMode,
 }: AboutSettingsSectionProps) {
   return (
     <Card>
@@ -23,10 +25,12 @@ export function AboutSettingsSection({
           <div>
             <CardTitle>About {APP_NAME}</CardTitle>
             <CardDescription>
-              Application metadata, prototype status, and technology stack.
+              Application metadata, storage mode, and technology stack.
             </CardDescription>
           </div>
-          <StatusBadge tone="neutral">Frontend Prototype</StatusBadge>
+          <StatusBadge tone="neutral">
+            {storageMode === "cloud" ? "Supabase Cloud" : "Persistent SQLite"}
+          </StatusBadge>
         </div>
       </CardHeader>
 
@@ -61,7 +65,9 @@ export function AboutSettingsSection({
               Implementation Status
             </dt>
             <dd className="mt-1 font-semibold text-slate-900 dark:text-slate-100">
-              Frontend Prototype (In-Memory State)
+              {storageMode === "cloud"
+                ? "Authenticated Supabase PostgreSQL"
+                : "Persistent local SQLite database"}
             </dd>
           </div>
           <div className="rounded-md border border-slate-200 bg-slate-50 p-3 sm:col-span-2 dark:border-slate-700 dark:bg-slate-900/60">

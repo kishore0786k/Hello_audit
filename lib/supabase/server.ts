@@ -3,12 +3,13 @@ import { createClient, type SupabaseClient, type User } from "@supabase/supabase
 import { cookies } from "next/headers";
 
 export function isCloudMode(): boolean {
-  if (process.env.SUPPLIER_LEDGER_DB_PATH?.trim()) {
-    return false;
-  }
   if (process.env.SUPPLIER_LEDGER_STORAGE === "sqlite") {
     return false;
   }
+
+  // Electron always provides a database path so SQLite is available for local
+  // mode. The path selects the SQLite file; it must not disable configured
+  // Supabase cloud mode.
   return Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() &&
       process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim()

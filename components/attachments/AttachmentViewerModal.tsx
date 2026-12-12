@@ -107,8 +107,8 @@ export function AttachmentViewerModal({
         ) : null}
 
         <p className="text-[11px] text-slate-500 dark:text-slate-400">
-          Temporary in-memory preview only — uploaded images are not persisted
-          and will be lost on browser reload.
+          Invoice files are saved with the ledger and remain available after
+          reopening the application.
         </p>
       </div>
     </Modal>

@@ -2,7 +2,7 @@
 
 A lightweight, private, single-user frontend web application built with Next.js App Router for a distributor to track and audit financial transactions with a single supplier.
 
-> **Current Phase:** Phase 4 — Complete Frontend Prototype (Dashboard, Transactions, History, and Settings using illustrative sample data and shared in-memory React state).
+> **Current storage modes:** Authenticated Supabase PostgreSQL for cloud use and persistent SQLite for local/offline use. The selected provider is controlled by Supabase configuration and `SUPPLIER_LEDGER_STORAGE`; automatic offline-to-cloud reconciliation is not implemented.
 
 ---
 
@@ -182,7 +182,7 @@ npm run start
 
 `npm run dist:win` builds the x64 NSIS installer at `release/Supplier Ledger Setup.exe` using the Electron Builder configuration in `package.json`. The ignored `release/` output is not committed to the source repository.
 
-Push a tag matching the package version (for example, `v0.1.0` when `package.json` is `0.1.0`) to run `.github/workflows/windows-release.yml`. The workflow builds and attaches the installer to a **draft** GitHub Release so an owner can verify and publish it. After publishing, copy the installer’s direct versioned asset URL into the Vercel `ELECTRON_DOWNLOAD_URL` environment variable and redeploy the website. The application-selection page keeps the Windows button disabled until that URL is configured and validated.
+Push a tag matching the package version (for example, `v0.1.0` when `package.json` is `0.1.0`) to run `.github/workflows/windows-release.yml`. Set the public `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` as GitHub repository variables so the desktop app is built with its authenticated cloud configuration; do not add `SUPABASE_SECRET_KEY` to the desktop build. The workflow builds and attaches the installer to a **draft** GitHub Release so an owner can verify and publish it. After publishing, copy the installer’s direct versioned asset URL into the Vercel `ELECTRON_DOWNLOAD_URL` environment variable and redeploy the website. The application-selection page keeps the Windows button disabled until that URL is configured and validated.
 
 ---
 

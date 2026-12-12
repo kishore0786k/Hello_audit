@@ -23,7 +23,8 @@ export default async function RootLayout({
 }: {
   children: ReactNode;
 }) {
-  if (isCloudMode()) {
+  const storageMode = isCloudMode() ? "cloud" : "sqlite";
+  if (storageMode === "cloud") {
     const cloud = await getAuthenticatedCloudContext();
     if (!cloud) {
       return (
@@ -42,7 +43,7 @@ export default async function RootLayout({
     return (
       <html lang="en" className={isDark ? "dark" : undefined}>
         <body>
-          <LedgerProvider initialState={initialState}>
+          <LedgerProvider initialState={initialState} storageMode={storageMode}>
             <AppShell>{children}</AppShell>
           </LedgerProvider>
         </body>
@@ -56,7 +57,7 @@ export default async function RootLayout({
   return (
     <html lang="en" className={isDark ? "dark" : undefined}>
       <body>
-        <LedgerProvider initialState={initialState}>
+        <LedgerProvider initialState={initialState} storageMode={storageMode}>
           <AppShell>{children}</AppShell>
         </LedgerProvider>
       </body>
