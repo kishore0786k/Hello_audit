@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { GET } from "@/app/download/route";
-import { getWindowsInstallerDownloadUrl } from "@/lib/electron-download";
+import {
+  getWindowsInstallerDownloadUrl,
+  WINDOWS_RELEASES_PAGE_URL,
+} from "@/lib/electron-download";
 
 const TEST_RELEASE_URL =
   "https://github.com/example/supplier-ledger/releases/download/v1.2.3/Supplier%20Ledger%20Setup.exe";
@@ -32,7 +35,7 @@ describe("Windows installer download configuration", () => {
     expect(getWindowsInstallerDownloadUrl(value)).toBeNull();
   });
 
-  it("renders a browser option and a fallback when no URL is configured", async () => {
+  it("renders a browser option and a working release-page fallback when no URL is configured", async () => {
     delete process.env.ELECTRON_DOWNLOAD_URL;
     const response = await GET();
     const html = await response.text();
@@ -40,8 +43,9 @@ describe("Windows installer download configuration", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("text/html");
     expect(html).toContain("Open browser app");
+    expect(html).toContain("No public Windows installer is configured yet.");
     expect(html).toContain(
-      "The Windows installer will be available after a versioned GitHub Release is published."
+      `<a class="button button-secondary" href="${WINDOWS_RELEASES_PAGE_URL}">View Windows releases</a>`
     );
     expect(html).toContain("Version v0.1.0");
     expect(html).not.toContain('class="button button-primary"');
@@ -55,6 +59,7 @@ describe("Windows installer download configuration", () => {
     expect(html).toContain(
       'href="https://github.com/example/supplier-ledger/releases/download/v1.2.3/Supplier%20Ledger%20Setup.exe"'
     );
+    expect(html).not.toContain(" download>");
     expect(html).toContain("Download for Windows");
   });
 });

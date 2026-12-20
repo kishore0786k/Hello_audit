@@ -1,5 +1,8 @@
 import packageJson from "@/package.json";
-import { getWindowsInstallerDownloadUrl } from "@/lib/electron-download";
+import {
+  getWindowsInstallerDownloadUrl,
+  WINDOWS_RELEASES_PAGE_URL,
+} from "@/lib/electron-download";
 
 export const dynamic = "force-dynamic";
 
@@ -14,8 +17,8 @@ function escapeHtml(value: string): string {
 function renderDownloadPage(installerUrl: string | null): string {
   const version = escapeHtml(packageJson.version);
   const downloadAction = installerUrl
-    ? `<a class="button button-primary" href="${escapeHtml(installerUrl)}" download>Download for Windows</a><p class="helper">Installer hosted on GitHub Releases.</p>`
-    : `<button class="button button-disabled" type="button" disabled>Download for Windows</button><p class="helper" role="status">The Windows installer will be available after a versioned GitHub Release is published. Use the browser app for now.</p>`;
+    ? `<a class="button button-primary" href="${escapeHtml(installerUrl)}">Download for Windows</a><p class="helper">Installer hosted on GitHub Releases.</p>`
+    : `<a class="button button-secondary" href="${WINDOWS_RELEASES_PAGE_URL}">View Windows releases</a><p class="helper" role="status">No public Windows installer is configured yet. Check GitHub Releases for a published setup file, or use the browser app for now.</p>`;
 
   return `<!doctype html>
 <html lang="en">

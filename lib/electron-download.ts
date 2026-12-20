@@ -1,4 +1,6 @@
 export const WINDOWS_INSTALLER_ASSET_NAME = "Supplier Ledger Setup.exe";
+export const WINDOWS_RELEASES_PAGE_URL =
+  "https://github.com/kishore0786k/Hello_audit/releases";
 const ACCEPTED_WINDOWS_ASSET_NAMES = new Set([
   WINDOWS_INSTALLER_ASSET_NAME,
   "Supplier.Ledger.Setup.exe",
