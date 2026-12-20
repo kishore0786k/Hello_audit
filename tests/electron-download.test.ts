@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import packageJson from "@/package.json";
 import { GET } from "@/app/download/route";
 import { GET as downloadWindowsInstaller } from "@/app/api/download/windows/route";
 import { getWindowsInstallerDownloadUrl } from "@/lib/electron-download";
+
+const CURRENT_RELEASE_TAG = `v${packageJson.version}`;
 
 const TEST_RELEASE_URL =
   "https://github.com/example/supplier-ledger/releases/download/v1.2.3/Supplier%20Ledger%20Setup.exe";
@@ -47,7 +50,7 @@ describe("Windows installer download configuration", () => {
     expect(html).toContain(
       '<button class="button button-disabled" type="button" disabled>Download for Windows</button>'
     );
-    expect(html).toContain("Version v0.1.0");
+    expect(html).toContain(`Version ${CURRENT_RELEASE_TAG}`);
     expect(html).not.toContain('class="button button-primary"');
     expect(html).not.toContain("github.com");
   });
@@ -66,7 +69,7 @@ describe("Windows installer download configuration", () => {
     delete process.env.ELECTRON_DOWNLOAD_URL;
     const releaseFetch = vi.fn().mockResolvedValue(
       Response.json({
-        tag_name: "v0.1.0",
+        tag_name: CURRENT_RELEASE_TAG,
         draft: false,
         assets: [
           {
@@ -86,7 +89,7 @@ describe("Windows installer download configuration", () => {
     expect(html).toContain("Download for Windows");
     expect(html).not.toContain("github.com");
     expect(releaseFetch).toHaveBeenCalledWith(
-      expect.stringContaining("/releases/tags/v0.1.0"),
+      expect.stringContaining(`/releases/tags/${CURRENT_RELEASE_TAG}`),
       expect.objectContaining({ headers: { Accept: "application/vnd.github+json" } })
     );
   });
