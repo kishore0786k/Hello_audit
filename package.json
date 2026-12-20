@@ -1,6 +1,6 @@
 {
   "name": "supplier-ledger",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Private single-user Supplier Transaction Audit Tracker",
   "main": "electron/main.cjs",

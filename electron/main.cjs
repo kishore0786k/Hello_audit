@@ -157,6 +157,24 @@ function getStandaloneServerPath() {
   return path.join(__dirname, "..", ".next", "standalone", "server.js");
 }
 
+function isExpectedLoginRedirectAbort(error, appUrl, currentUrl) {
+  const message = error instanceof Error ? error.message : String(error);
+  const wasAborted =
+    error?.errno === -3 ||
+    error?.code === "ERR_ABORTED" ||
+    /ERR_ABORTED(?:\s*\(-3\))?/i.test(message);
+  if (!wasAborted) return false;
+
+  const failedUrl = message.match(/loading ['"]([^'"]+)['"]/i)?.[1] ?? currentUrl;
+  try {
+    const appOrigin = new URL(appUrl).origin;
+    const destination = new URL(failedUrl);
+    return destination.origin === appOrigin && destination.pathname === "/login";
+  } catch {
+    return false;
+  }
+}
+
 function maybeStopOwnedServer() {
   if (!ownedServerPid) return;
 
@@ -573,7 +591,30 @@ async function startDesktopApp() {
     mainWindow = null;
   });
 
-  await mainWindow.loadURL(`http://127.0.0.1:${result.port}/`);
+  const appUrl = `http://127.0.0.1:${result.port}/`;
+  try {
+    await mainWindow.loadURL(appUrl);
+  } catch (error) {
+    const currentUrl =
+      mainWindow && !mainWindow.isDestroyed()
+        ? mainWindow.webContents.getURL()
+        : "";
+    // In cloud mode the ledger layout redirects unauthenticated users to /login.
+    // Chromium may abort the initial navigation while following that redirect;
+    // load the local login page directly instead of treating it as server failure.
+    if (
+      !mainWindow ||
+      mainWindow.isDestroyed() ||
+      !isExpectedLoginRedirectAbort(
+        error,
+        appUrl,
+        currentUrl
+      )
+    ) {
+      throw error;
+    }
+    await mainWindow.loadURL(new URL("/login", appUrl).toString());
+  }
   if (app.isPackaged && process.platform === "win32") {
     setTimeout(() => void checkForAppUpdates(), 2500).unref?.();
   }
