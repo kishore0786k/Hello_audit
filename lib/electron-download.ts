@@ -1,4 +1,8 @@
 export const WINDOWS_INSTALLER_ASSET_NAME = "Supplier Ledger Setup.exe";
+const ACCEPTED_WINDOWS_ASSET_NAMES = new Set([
+  WINDOWS_INSTALLER_ASSET_NAME,
+  "Supplier.Ledger.Setup.exe",
+]);
 
 /**
  * Accept only direct, version-tagged GitHub Release links for our installer.
@@ -28,7 +32,7 @@ export function getWindowsInstallerDownloadUrl(
       segments[4] === "download" &&
       Boolean(segments[5]) &&
       segments[5].toLowerCase() !== "latest" &&
-      segments[6] === WINDOWS_INSTALLER_ASSET_NAME;
+      ACCEPTED_WINDOWS_ASSET_NAMES.has(segments[6]);
 
     return isVersionedReleaseAsset ? url.toString() : null;
   } catch {
